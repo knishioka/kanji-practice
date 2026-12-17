@@ -2,6 +2,7 @@ import { forwardRef, useCallback, useRef, useState } from 'react';
 import { useReactToPrint } from 'react-to-print';
 import { useStore } from '../store/useStore';
 import type { Settings } from '../types';
+import { getQuestionKanjiChars } from '../utils/pagePacking';
 import { generateFilename, generatePDF } from '../utils/pdf';
 import { runAndRecordOnSuccess } from '../utils/practiceHistory';
 import { PrintablePages } from './PrintablePages';
@@ -50,7 +51,7 @@ export const PrintPreview = forwardRef<HTMLDivElement, Props>(function PrintPrev
     if (!contentRef.current) return;
 
     const exportedSettings = { ...settings };
-    const kanjiChars = questions.map((q) => q.kanji.char);
+    const kanjiChars = questions.flatMap(getQuestionKanjiChars);
     setIsGeneratingPDF(true);
     try {
       await runAndRecordOnSuccess(
@@ -89,7 +90,7 @@ export const PrintPreview = forwardRef<HTMLDivElement, Props>(function PrintPrev
             printSnapshotRef.current = {
               settings: { ...settings },
               questionCount: questions.length,
-              kanjiChars: questions.map((q) => q.kanji.char),
+              kanjiChars: questions.flatMap(getQuestionKanjiChars),
             };
             handlePrint();
           }}

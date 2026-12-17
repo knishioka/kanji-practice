@@ -170,6 +170,17 @@ export function packUnitsIntoPages<T>(
   return pages;
 }
 
+/** 問題が紙面に出す・答えとして求める漢字（出題順）。答え合わせの記録や重複判定に使う。 */
+export function getQuestionKanjiChars(question: Question): string[] {
+  if (question.antonymQuestion) {
+    return [question.antonymQuestion.sourceKanji, question.antonymQuestion.answerKanji];
+  }
+  if (question.homophoneQuestion) {
+    return question.homophoneQuestion.options.map((option) => option.kanji);
+  }
+  return [question.kanji.char];
+}
+
 /** 生成済みの問題から、packUnitsIntoPages で使った単位 id と同じ値を復元する。 */
 export function getQuestionUnitId(question: Question): string {
   if (question.antonymQuestion) {

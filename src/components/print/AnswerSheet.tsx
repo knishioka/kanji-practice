@@ -40,7 +40,7 @@ export function AnswerSheet({ rows, settings, currentPage, totalPages }: Props) 
             marginTop: `${ANSWER_SHEET_LAYOUT.DESCRIPTION_MARGIN_TOP_MM}mm`,
           }}
         >
-          問題ページと問題番号を見て、答えを確認してください。
+          問題ページと番号を見て答えを確かめ、まちがえた問題は×欄に印を付けます。
         </p>
       </div>
       <div className="flex-grow">
@@ -50,13 +50,14 @@ export function AnswerSheet({ rows, settings, currentPage, totalPages }: Props) 
         >
           <colgroup>
             <col style={{ width: '12%' }} />
-            <col style={{ width: '10%' }} />
+            <col style={{ width: '9%' }} />
             <col style={{ width: '30%' }} />
-            <col style={{ width: '48%' }} />
+            <col style={{ width: '41%' }} />
+            <col style={{ width: '8%' }} />
           </colgroup>
           <thead>
             <tr style={{ height: `${ANSWER_SHEET_LAYOUT.TABLE_HEADER_HEIGHT_MM}mm` }}>
-              {['問題ページ', '番号', '問題', '正解'].map((label) => (
+              {['問題ページ', '番号', '問題', '正解', '×'].map((label) => (
                 <th key={label} scope="col" className="border p-1 text-left">
                   {label}
                 </th>
@@ -77,6 +78,8 @@ export function AnswerSheet({ rows, settings, currentPage, totalPages }: Props) 
                 </th>
                 <td className="border p-2 break-words">{row.prompt}</td>
                 <td className="border p-2 break-words font-textbook">{row.answer}</td>
+                {/* まちがえた問題に印を付ける欄（アプリの「答え合わせを記録」で入力する） */}
+                <td className="border p-2" aria-label="まちがえたら×" />
               </tr>
             ))}
           </tbody>

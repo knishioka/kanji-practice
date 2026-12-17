@@ -8,6 +8,7 @@ import type {
   PracticeHistoryEntry,
   Question,
   Settings,
+  SpacedReviewSchedule,
 } from '../types';
 import {
   calculateMaxPracticeColumns,
@@ -16,6 +17,7 @@ import {
   calculateRowsPerPage,
 } from '../utils/layout';
 import { MAX_PRACTICE_HISTORY } from '../utils/practiceHistory';
+import { recordReviewResult, toDateKey } from '../utils/spacedReview';
 
 export { MAX_PRACTICE_HISTORY } from '../utils/practiceHistory';
 
@@ -29,6 +31,10 @@ export interface Store {
   /** 問題再生成トリガー（インクリメントで再生成を要求） */
   generationCounter: number;
   practiceHistory: PracticeHistoryEntry[];
+  /** 日をあけた復習の予定（×が付いた字） */
+  reviewSchedule: SpacedReviewSchedule;
+  /** 紙で答え合わせした結果（×が付いた字）を記録し、復習の予定を更新する */
+  recordPracticeResult: (entryId: string, missedChars: string[], today?: string) => void;
   setSettings: (s: Partial<Settings>) => void;
   setQuestions: (q: Question[]) => void;
   /** 問題再生成をトリガー（ランダム問題の再生成等） */
@@ -180,6 +186,29 @@ export const useStore = create<Store>()(
           ].slice(0, MAX_PRACTICE_HISTORY),
         })),
       clearPracticeHistory: () => set({ practiceHistory: [] }),
+      reviewSchedule: {},
+      recordPracticeResult: (entryId, missedChars, today = toDateKey(new Date())) =>
+        set((state) => {
+          const entry = state.practiceHistory.find((item) => item.id === entryId);
+          if (!entry || entry.resultRecordedOn) return {};
+          const missed = [...new Set(missedChars)].filter((char) =>
+            entry.kanjiChars.includes(char),
+          );
+          return {
+            reviewSchedule: recordReviewResult(
+              state.reviewSchedule,
+              entry.grade,
+              entry.kanjiChars,
+              missed,
+              today,
+            ),
+            practiceHistory: state.practiceHistory.map((item) =>
+              item.id === entryId
+                ? { ...item, resultRecordedOn: today, missedChars: missed }
+                : item,
+            ),
+          };
+        }),
       restorePracticeHistory: (entry) =>
         set((state) => ({
           settings: {
@@ -200,6 +229,7 @@ export const useStore = create<Store>()(
           excludedKanji?: ExcludedKanjiMap;
           focusKanji?: FocusKanjiMap;
           practiceHistory?: PracticeHistoryEntry[];
+          reviewSchedule?: SpacedReviewSchedule;
         };
         if (state?.settings) {
           // grades (配列) から grade (単一) へのマイグレーション
@@ -249,9 +279,11 @@ export const useStore = create<Store>()(
         if (!state.focusKanji) {
           state.focusKanji = {};
         }
+        // v8 → v9: 日をあけた復習の予定を追加
+        state.reviewSchedule ??= {};
         return state;
       },
-      version: 8,
+      version: 9,
     },
   ),
 );

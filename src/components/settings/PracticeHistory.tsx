@@ -2,8 +2,10 @@ import { useState } from 'react';
 import { useStore } from '../../store/useStore';
 import type { PracticeHistoryEntry } from '../../types';
 import { getMiniTestChoices } from '../../utils/practiceHistory';
+import { countUpcomingReviewItems, getDueReviewItems, toDateKey } from '../../utils/spacedReview';
 import { Modal } from '../modals/Modal';
 import { modes } from './config';
+import { ResultRecord } from './ResultRecord';
 
 const VISIBLE_HISTORY_COUNT = 5;
 
@@ -97,7 +99,16 @@ function MistakePractice({ entry }: { entry: PracticeHistoryEntry }) {
 }
 
 export function PracticeHistory() {
-  const { practiceHistory, restorePracticeHistory, clearPracticeHistory } = useStore();
+  const {
+    practiceHistory,
+    restorePracticeHistory,
+    clearPracticeHistory,
+    reviewSchedule,
+    settings,
+  } = useStore();
+  const today = toDateKey(new Date());
+  const dueCount = getDueReviewItems(reviewSchedule, settings.grade, today).length;
+  const upcomingCount = countUpcomingReviewItems(reviewSchedule, settings.grade, today);
 
   if (practiceHistory.length === 0) return null;
 
@@ -122,6 +133,11 @@ export function PracticeHistory() {
           履歴をすべて削除
         </button>
       </div>
+      {dueCount + upcomingCount > 0 && (
+        <p className="text-xs" data-testid="review-schedule-summary">
+          {settings.grade}年生の復習予定: 今日 {dueCount}字・これから {upcomingCount}字
+        </p>
+      )}
       <ul className="space-y-2">
         {practiceHistory.slice(0, VISIBLE_HISTORY_COUNT).map((entry) => {
           const modeLabel = modes.find((mode) => mode.value === entry.mode)?.label ?? entry.mode;
@@ -146,6 +162,7 @@ export function PracticeHistory() {
               >
                 同じ設定で作る
               </button>
+              <ResultRecord entry={entry} />
               <MistakePractice entry={entry} />
             </li>
           );

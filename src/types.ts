@@ -87,7 +87,24 @@ export interface PracticeHistoryEntry {
   questionCount: number;
   kanjiChars: string[];
   settings: PracticeSettingsSnapshot;
+  /** 紙で答え合わせした結果を記録した日（YYYY-MM-DD）。未記録なら undefined */
+  resultRecordedOn?: string;
+  /** 答え合わせで×が付いた字 */
+  missedChars?: string[];
 }
+
+/** 日をあけた復習の予定（漢字1字ぶん） */
+export interface SpacedReviewItem {
+  grade: Grade;
+  char: string;
+  /** 何段目の間隔か（0: 翌日, 1: 3日後, …） */
+  step: number;
+  /** 次に復習する日（YYYY-MM-DD） */
+  dueOn: string;
+}
+
+/** `${学年}:${漢字}` → 復習の予定 */
+export type SpacedReviewSchedule = Record<string, SpacedReviewItem>;
 
 // 問題
 export interface Question {

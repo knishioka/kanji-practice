@@ -9,6 +9,7 @@ import type { Grade, Kanji, PracticeHistoryEntry, Question, ReviewRatio } from '
 import { type PackLayout, type PackUnit, packQuestions } from './pagePacking';
 import { selectReviewKanji } from './reviewKanji';
 import { getSentencePlainText, isKanjiChar } from './sentenceRuby';
+import { MAX_DUE_REVIEW_SHARE } from './spacedReview';
 
 /**
  * 問題候補の型
@@ -289,6 +290,8 @@ export function generateQuestions(
     ratio: ReviewRatio;
     history: readonly PracticeHistoryEntry[];
     rng?: () => number;
+    /** 日をあけた復習で、今日までに復習日を迎えた字（予定日が古い順） */
+    dueChars?: readonly string[];
   },
   layout?: PackLayout<Question>,
 ): Question[] {
@@ -304,16 +307,15 @@ export function generateQuestions(
 
   const allowedKanji = createAllowedKanjiSet(grade);
   const questionPool = createQuestionPool(kanjiPool, allowedKanji);
-  const reviewChars = review
-    ? selectReviewKanji(
-        grade,
-        count,
-        review.ratio,
-        review.history,
-        kanjiPool.map((kanji) => kanji.char),
-        review.rng,
-      )
+  const eligibleChars = kanjiPool.map((kanji) => kanji.char);
+  // 復習日を迎えた字を先頭に（最大で全体の半分）、続けて最近の履歴からの復習枠
+  const dueChars = (review?.dueChars ?? [])
+    .filter((char) => eligibleChars.includes(char))
+    .slice(0, Math.max(1, Math.floor(count * MAX_DUE_REVIEW_SHARE)));
+  const historyChars = review
+    ? selectReviewKanji(grade, count, review.ratio, review.history, eligibleChars, review.rng)
     : [];
+  const reviewChars = [...new Set([...dueChars, ...historyChars])];
 
   const units: PackUnit<Question>[] = kanjiPool.map((kanji) => {
     const candidates = questionPool.filter((candidate) => candidate.kanji.char === kanji.char);

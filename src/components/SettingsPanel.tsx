@@ -37,6 +37,7 @@ import {
   generateRadicalQuestions,
 } from '../utils/radicalQuestionGenerator';
 import { supportsReview } from '../utils/reviewKanji';
+import { getDueReviewItems, toDateKey } from '../utils/spacedReview';
 import { ExcludeKanjiModal } from './modals/ExcludeKanjiModal';
 import {
   GradeSelector,
@@ -57,6 +58,7 @@ export function SettingsPanel() {
     focusKanji,
     clearFocusKanji,
     generationCounter,
+    reviewSchedule,
   } = useStore();
   const [isExcludeModalOpen, setIsExcludeModalOpen] = useState(false);
   const [isFocusModalOpen, setIsFocusModalOpen] = useState(false);
@@ -77,6 +79,13 @@ export function SettingsPanel() {
     () => excludedKanji[settings.grade] || [],
     [excludedKanji, settings.grade],
   );
+
+  // 日をあけた復習で、今日までに復習日を迎えた字（この学年のぶん）
+  const today = toDateKey(new Date());
+  const dueReviewKey = getDueReviewItems(reviewSchedule, settings.grade, today)
+    .map((item) => item.char)
+    .join('');
+  const dueReviewChars = useMemo(() => Array.from(dueReviewKey), [dueReviewKey]);
 
   // タイトルの行数（1枚目の見出しの高さに効く。文字を打つたびに作り直さないよう行数だけを見る）
   const titleLines = getTitleLineCount(settings.title);
@@ -178,14 +187,19 @@ export function SettingsPanel() {
             random,
             excluded,
             [],
-            settings.reviewEnabled && supportsReview(mode)
-              ? { ratio: settings.reviewRatio, history: useStore.getState().practiceHistory }
+            supportsReview(mode) && (settings.reviewEnabled || dueReviewChars.length > 0)
+              ? {
+                  ratio: settings.reviewRatio,
+                  // 復習枠をオフにしていても、復習日を迎えた字は入れる
+                  history: settings.reviewEnabled ? useStore.getState().practiceHistory : [],
+                  dueChars: dueReviewChars,
+                }
               : undefined,
             layout,
           );
       }
     },
-    [settings.reviewEnabled, settings.reviewRatio],
+    [settings.reviewEnabled, settings.reviewRatio, dueReviewChars],
   );
 
   // 初期ロード時・設定変更時・再生成トリガー時に問題を生成
@@ -259,6 +273,14 @@ export function SettingsPanel() {
           </button>
         )}
       </div>
+
+      {dueReviewChars.length > 0 && (
+        <p role="status" className="text-sm" data-testid="due-review-notice">
+          {supportsReview(settings.mode)
+            ? `今日の復習: ${dueReviewChars.join('・')}（${dueReviewChars.length}字）をプリントの最初に入れています。`
+            : `今日の復習が${dueReviewChars.length}字あります。読み・書きなどの漢字モードでプリントに自動で入ります。`}
+        </p>
+      )}
 
       {pageRepeats && (
         <p role="status" className="text-sm" data-testid="page-repeat-notice">
