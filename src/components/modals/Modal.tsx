@@ -10,9 +10,31 @@ interface ModalProps {
 export function Modal({ isOpen, onClose, title, children }: ModalProps) {
   const overlayRef = useRef<HTMLDivElement>(null);
 
+  useEffect(() => {
+    if (!isOpen) return;
+    const trigger = document.activeElement;
+    const overlay = overlayRef.current;
+    overlay?.querySelector('button')?.focus();
+    return () => {
+      if (trigger instanceof HTMLElement) trigger.focus();
+    };
+  }, [isOpen]);
+
   // ESCキーでクローズ
   const handleKeyDown = useCallback(
     (e: KeyboardEvent) => {
+      if (e.key === 'Tab') {
+        const controls = overlayRef.current?.querySelectorAll<HTMLElement>(
+          'button:enabled, input:enabled, select:enabled, textarea:enabled, a[href], [tabindex="0"]',
+        );
+        if (!controls?.length) return;
+        const first = controls[0];
+        const last = controls[controls.length - 1];
+        if (document.activeElement === (e.shiftKey ? first : last)) {
+          e.preventDefault();
+          (e.shiftKey ? last : first).focus();
+        }
+      }
       if (e.key === 'Escape') {
         onClose();
       }
@@ -64,6 +86,7 @@ export function Modal({ isOpen, onClose, title, children }: ModalProps) {
           </h2>
           <button
             type="button"
+            aria-label="閉じる"
             onClick={onClose}
             className="p-2 rounded-lg transition-colors hover:opacity-70"
             style={{ color: 'var(--color-text-muted)' }}
