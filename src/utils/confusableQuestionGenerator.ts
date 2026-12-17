@@ -34,7 +34,10 @@ function buildConfusableMap(): Map<string, Set<string>> {
 
 /** 漢字データにあるすべての例語（入れかえた語が実在の語になるかの判定に使う） */
 function buildKnownWords(): Set<string> {
-  return new Set(allKanji.flatMap((kanji) => kanji.examples.map((example) => example.word)));
+  const words = new Set(allKanji.flatMap((kanji) => kanji.examples.map((example) => example.word)));
+  // 例語にない別表記も、文脈なしでは誤りと判断できないため除外する。
+  words.add('画く'); // かく（書く）
+  return words;
 }
 
 function createConfusableQuestions(

@@ -18,6 +18,7 @@ import {
   calculateRecommendedPracticeColumns,
   calculateRowsPerPage,
   calculateSafePracticeCount,
+  getConfusableWordColumnWidth,
   getPageContentHeight,
   getQuestionHeight,
   getRowHeight,
@@ -41,6 +42,11 @@ describe('layout utilities', () => {
       cellGap: 1,
       groupGap: 6,
     });
+  });
+
+  it('誤字直しの語欄はマスサイズに応じて6文字分の幅を確保する', () => {
+    expect(getConfusableWordColumnWidth(15)).toBeCloseTo(54);
+    expect(getConfusableWordColumnWidth(25)).toBeCloseTo(90);
   });
 
   describe('calculateRowsPerPage', () => {

@@ -1,5 +1,6 @@
 import { CONFUSABLE_LAYOUT, ROW_LAYOUT } from '../../constants/print';
 import type { Question } from '../../types';
+import { getConfusableWordColumnWidth } from '../../utils/layout';
 
 interface Props {
   question: Question;
@@ -24,7 +25,7 @@ function AnswerBox({ cellSize, label }: { cellSize: number; label: string }) {
 export function ConfusableQuestion({ question, questionNumber, cellSize }: Props) {
   const confusable = question.confusableQuestion;
   if (!confusable) return null;
-  const { WORD_RATIO, RUBY_RATIO, WORD_COLUMN_CHARS, ARROW_RATIO } = CONFUSABLE_LAYOUT;
+  const { WORD_RATIO, RUBY_RATIO, ARROW_RATIO } = CONFUSABLE_LAYOUT;
 
   return (
     <div
@@ -41,7 +42,7 @@ export function ConfusableQuestion({ question, questionNumber, cellSize }: Props
       <div
         className="flex flex-col items-start justify-center shrink-0"
         style={{
-          minWidth: `${cellSize * WORD_RATIO * WORD_COLUMN_CHARS}mm`,
+          minWidth: `${getConfusableWordColumnWidth(cellSize)}mm`,
           height: `${cellSize}mm`,
         }}
       >
