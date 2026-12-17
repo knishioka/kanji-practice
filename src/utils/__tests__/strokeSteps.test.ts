@@ -3,6 +3,7 @@ import type { Question } from '../../types';
 import { extractKanjiVGStrokes, usesKanjiVG } from '../kanjiVG';
 import {
   calculateModeMaxPracticeCount,
+  calculateRowsPerPage,
   getPageFooterHeight,
   getQuestionHeight,
   getStrokeStepLineCount,
@@ -46,8 +47,15 @@ describe('書き順ステップのレイアウト', () => {
 
   it('1問の高さは折り返し行数で決まり、実測（15mm・1行 28.7mm、20mm・2行 49.2mm）以上', () => {
     const question = (strokeCount: number) => ({ kanji: { strokeCount } }) as Question;
-    expect(getQuestionHeight(question(8), 'strokeSteps', 15)).toBeCloseTo(29.3);
-    expect(getQuestionHeight(question(16), 'strokeSteps', 20)).toBeCloseTo(49.8);
+    // 1行: 9 + 1.5 + 15 + 3.3。2行: 2 × 12 + 0.5（行の間のすき間は1つ）+ 1.5 + 20 + 3.3
+    expect(getQuestionHeight(question(8), 'strokeSteps', 15)).toBeCloseTo(28.8);
+    expect(getQuestionHeight(question(16), 'strokeSteps', 20)).toBeCloseTo(49.3);
+    expect(getQuestionHeight(question(8), 'strokeSteps', 15)).toBeGreaterThanOrEqual(28.7);
+    expect(getQuestionHeight(question(16), 'strokeSteps', 20)).toBeGreaterThanOrEqual(49.2);
+  });
+
+  it('15mm で図が1行の問題は1枚目に8問入る', () => {
+    expect(calculateRowsPerPage(15, 'strokeSteps')).toBe(8);
   });
 
   it('2段目の練習マスは番号の幅を除いた横幅いっぱいまで', () => {

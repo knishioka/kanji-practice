@@ -80,3 +80,25 @@ for (const mode of modes) {
     }
   });
 }
+
+// 書き順ステップは画数で高さが変わる。1年生の漢字（12画以下）は15mmで図が1行に収まり、1問の高さがそろう。
+test('strokeSteps: 1年生・15mmでは1枚に8問入る', async ({ page }) => {
+  await page.goto('/');
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  await page.getByRole('button', { name: '1 1年生 (10級)', exact: true }).click();
+  await page.getByTestId('mode-selector-strokeSteps').click();
+  await page.locator('input[type="range"][min="12"][max="25"]').fill('15');
+  await expect(page.locator('.a4-page')).toHaveCount(1);
+  await expect(page.locator('.a4-page svg').first()).toBeVisible();
+  await expect(page.getByTestId('stroke-steps-row')).toHaveCount(8);
+
+  await page.emulateMedia({ media: 'print' });
+  const overlapMm = await page.locator('.a4-page').evaluate((sheet) => {
+    const rows = Array.from(sheet.querySelectorAll('[data-testid="stroke-steps-row"]'));
+    const lastBottom = Math.max(...rows.map((row) => row.getBoundingClientRect().bottom));
+    const footerTop = sheet.lastElementChild?.getBoundingClientRect().top ?? 0;
+    return (lastBottom - footerTop) / (96 / 25.4);
+  });
+  expect(overlapMm).toBeLessThanOrEqual(0.5);
+});

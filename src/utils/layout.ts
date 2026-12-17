@@ -93,8 +93,10 @@ export function getStrokeStepLineCount(strokeCount: number, cellSize: number): n
 
 function getStrokeStepsRowHeight(cellSize: number, strokeCount: number): number {
   const lines = getStrokeStepLineCount(strokeCount, cellSize);
+  // 折り返した行の間にだけすき間が入る（n 行ならすき間は n - 1 個）
   return (
-    lines * (getStrokeStepSize(cellSize) + ROW_LAYOUT.CELL_GAP_MM) +
+    lines * getStrokeStepSize(cellSize) +
+    (lines - 1) * ROW_LAYOUT.CELL_GAP_MM +
     STROKE_STEPS_LAYOUT.ROW_GAP_MM +
     cellSize +
     QUESTION_HEIGHT.strokeSteps.EXTRA_MM
