@@ -11,7 +11,7 @@ export const A4 = {
   // 安全印刷領域 (マージンを除いた領域)
   SAFE_CONTENT_WIDTH_MM: 180, // 210 - 15*2
   SAFE_CONTENT_HEIGHT_MM: 267, // 297 - 15*2
-  // ヘッダー・フッター
+  // ヘッダー・フッター（解答ページの計算用。問題ページは PAGE_LAYOUT を使う）
   HEADER_HEIGHT_MM: 25,
   FOOTER_HEIGHT_MM: 10,
 } as const;
@@ -51,12 +51,11 @@ export const ANSWER_SHEET_LAYOUT = {
 } as const;
 
 // 例文写経モードのレイアウト定数
-// 1問の高さ式: cellSize × (FURIGANA_PADDING_RATIO + EXAMPLE_ROW_RATIO + PRACTICE_ROW_RATIO × N) + BOTTOM_MARGIN_MM
+// 1問の高さ式: cellSize × (FURIGANA_PADDING_RATIO + 行数 × (EXAMPLE_ROW_RATIO + PRACTICE_ROW_RATIO × N)) + QUESTION_HEIGHT.sentence.EXTRA_MM
 export const SENTENCE_LAYOUT = {
   FURIGANA_PADDING_RATIO: 0.3, // ふりがなパディング（cellSize比）
   EXAMPLE_ROW_RATIO: 1.0, // お手本行の高さ係数
   PRACTICE_ROW_RATIO: 1.0, // 練習1行あたりの高さ係数
-  BOTTOM_MARGIN_MM: 8, // 問題間の下マージン
   DEFAULT_PRACTICE_ROWS: 2, // デフォルト練習行数（写経の最小有効反復）
   MIN_PRACTICE_ROWS: 1,
   EDU_MAX_PRACTICE_ROWS: 3, // 教育的負荷上限（同一例文の連続書写疲労を抑制）
@@ -79,4 +78,35 @@ export const STROKE_ORDER_LAYOUT = {
   INFO_FONT_SIZE_MM: 3.2,
   INFO_LINE_HEIGHT: 1.35,
   TRACING_CELLS: 2, // 練習マスの先頭で薄い字をなぞるマス数
+} as const;
+
+// 問題ページの縦方向の寸法 (mm)。Chromium の印刷レイアウトで実測した値に余裕を足したもの。
+// 1枚目は名前・日付欄のある大きな見出し、2枚目以降は1行の見出しになる。
+export const PAGE_LAYOUT = {
+  FIRST_HEADER_HEIGHT_MM: 22, // 実測 21.4mm（タイトル1行）
+  NEXT_HEADER_HEIGHT_MM: 9, // 実測 8.5mm
+  FOOTER_HEIGHT_MM: 7, // 実測 6.4mm
+  STROKE_ORDER_FOOTER_HEIGHT_MM: 11, // 書き順はデータ出典（KanjiVG）の行が加わる。実測 10.6mm
+  TITLE_CHARS_PER_LINE: 26, // 見出しのタイトル1行に入る全角文字数（名前欄の幅を除く）
+  TITLE_LINE_HEIGHT_MM: 7.5,
+} as const;
+
+// 1問の高さ (mm) = マスサイズ c × RATIO + EXTRA_MM（問題間の余白を含む実測値）
+export const QUESTION_HEIGHT = {
+  reading: { RATIO: 1, EXTRA_MM: 2.2 },
+  singleRow: { RATIO: 1, EXTRA_MM: 3.3 }, // writing / radical / okurigana / antonym
+  strokeOrder: { RATIO: 1, EXTRA_MM: 3.3, MIN_CONTENT_MM: 15 }, // 情報欄3行が最低15mm
+  strokeCount: { RATIO: 1.37, EXTRA_MM: 3.3 },
+  readingWriting: { RATIO: 2, EXTRA_MM: 3.8 },
+  // 例文写経: c × (ふりがな 0.3 + 行数 × (お手本1 + 練習N)) + EXTRA_MM
+  sentence: { EXTRA_MM: 9.6 },
+  // 同音異字: c × (見出し+余白 HEAD_RATIO + 選択肢の行数 × OPTION_RATIO)
+  homophone: {
+    HEAD_RATIO: 1.5,
+    OPTION_RATIO: 0.8,
+    MAX_OPTIONS: 3,
+    FONT_RATIO: 0.45,
+    INDENT_RATIO: 0.9,
+    BLANK_CHARS: 2,
+  },
 } as const;

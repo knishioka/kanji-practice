@@ -5,7 +5,7 @@
 
 import { getKanjiByGradeFiltered } from '../data/kanji';
 import type { Grade, Kanji, Question } from '../types';
-import { type PackUnit, packUnitsIntoPages } from './pagePacking';
+import { type PackLayout, type PackUnit, packQuestions } from './pagePacking';
 
 /**
  * 配列をシャッフル（Fisher-Yates）
@@ -51,7 +51,7 @@ export function generateOkuriganaQuestions(
   count: number,
   random: boolean,
   excludedChars: string[] = [],
-  pageSizes: readonly number[] = [count],
+  layout?: PackLayout<Question>,
 ): Question[] {
   const kanjiPool = getKanjiByGradeFiltered([grade], excludedChars);
   // 同じ漢字の送りがな例は1つの単位にまとめ、繰り返すときに別の語を使う
@@ -72,7 +72,7 @@ export function generateOkuriganaQuestions(
     ];
   });
 
-  return packUnitsIntoPages(units, { count, pageSizes, random });
+  return packQuestions(units, { count, random, layout });
 }
 
 /**

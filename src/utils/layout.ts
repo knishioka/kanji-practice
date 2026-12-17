@@ -8,13 +8,16 @@ import {
   A4,
   ANSWER_SHEET_LAYOUT,
   MINI_TEST_LAYOUT,
+  PAGE_LAYOUT,
   PRACTICE_COLUMNS,
+  QUESTION_HEIGHT,
   ROW_LAYOUT,
   SENTENCE_LAYOUT,
   STROKE_ORDER_LAYOUT,
   WRITING_MODE_SAFE_WIDTH_MM,
 } from '../constants/print';
-import type { PrintMode } from '../types';
+import type { PrintMode, Question } from '../types';
+import { getSentencePlainText } from './sentenceRuby';
 import { pxToMm } from './units';
 
 /**
@@ -26,77 +29,187 @@ export interface LayoutOptions {
   sentencePracticeRows?: number;
 }
 
-/**
- * 例文写経モード1問の高さ式（mm）
- *   cellSize × (FURIGANA_PADDING_RATIO + EXAMPLE_ROW_RATIO + PRACTICE_ROW_RATIO × N) + BOTTOM_MARGIN_MM
- */
-function getSentenceRowHeight(cellSize: number, practiceRows: number): number {
+/** 例文写経で、文が何行に折り返されるか（1行のマス数 = 安全幅 ÷ マスサイズ）。 */
+export function getSentenceLineCount(sentenceLength: number, cellSize: number): number {
+  const columns = Math.max(1, Math.floor(A4.SAFE_CONTENT_WIDTH_MM / cellSize));
+  return Math.max(1, Math.ceil(sentenceLength / columns));
+}
+
+/** 例文写経1問の高さ（mm）。 */
+function getSentenceRowHeight(cellSize: number, practiceRows: number, lines = 1): number {
   const ratio =
     SENTENCE_LAYOUT.FURIGANA_PADDING_RATIO +
-    SENTENCE_LAYOUT.EXAMPLE_ROW_RATIO +
-    SENTENCE_LAYOUT.PRACTICE_ROW_RATIO * practiceRows;
-  return cellSize * ratio + SENTENCE_LAYOUT.BOTTOM_MARGIN_MM;
+    lines * (SENTENCE_LAYOUT.EXAMPLE_ROW_RATIO + SENTENCE_LAYOUT.PRACTICE_ROW_RATIO * practiceRows);
+  return cellSize * ratio + QUESTION_HEIGHT.sentence.EXTRA_MM;
+}
+
+/** 同音異字で、選択肢の文脈が何行に折り返されるか。 */
+export function getHomophoneOptionLineCount(contextLength: number, cellSize: number): number {
+  const { FONT_RATIO, INDENT_RATIO, BLANK_CHARS } = QUESTION_HEIGHT.homophone;
+  const charsPerLine = Math.max(
+    1,
+    Math.floor((A4.SAFE_CONTENT_WIDTH_MM - cellSize * INDENT_RATIO) / (cellSize * FONT_RATIO)),
+  );
+  return Math.max(1, Math.ceil((contextLength + BLANK_CHARS) / charsPerLine));
+}
+
+function getHomophoneRowHeight(cellSize: number, optionLines: number): number {
+  const { HEAD_RATIO, OPTION_RATIO } = QUESTION_HEIGHT.homophone;
+  return cellSize * (HEAD_RATIO + OPTION_RATIO * optionLines);
 }
 
 /**
- * モード別の1問あたりの推定行高さ(mm)を返す
+ * モード別の1問の高さ(mm)（問題ごとに変わるモードは代表値）
  *
- * 注意: これらの値はCSSマージンの単純合計ではなく、
- * 実際のブラウザレンダリング結果を元にチューニングした経験値。
- * フォントのline-height、flex配置、ブラウザ固有のマージン折り畳み等を
- * 考慮しているため、コンポーネント側のmargin値と一致しない場合がある。
+ * Chromium の印刷レイアウトで実測した値（問題間の余白を含む）。
+ * 例文写経は文が1行に収まる場合、同音異字は選択肢3つ・各1行の場合の値を返す。
+ * 実際の問題に合わせた高さは getQuestionHeight を使う。
  *
  * @param cellSize - マスサイズ (mm)
  * @param mode - プリントモード
  * @param options - モード固有のオプション（sentencePracticeRows等）
- * @returns 推定行高さ (mm)
+ * @returns 1問の高さ (mm)
  */
 export function getRowHeight(cellSize: number, mode: PrintMode, options?: LayoutOptions): number {
   switch (mode) {
     case 'miniTest':
       return MINI_TEST_LAYOUT.ROW_HEIGHT_MM / MINI_TEST_LAYOUT.COLUMNS;
-    case 'sentence': {
-      // 例文写経: ふりがなパディング + お手本行 + 練習行(N) + 問題間マージン
-      const practiceRows = options?.sentencePracticeRows ?? SENTENCE_LAYOUT.MIN_PRACTICE_ROWS;
-      return getSentenceRowHeight(cellSize, practiceRows);
-    }
+    case 'sentence':
+      return getSentenceRowHeight(
+        cellSize,
+        options?.sentencePracticeRows ?? SENTENCE_LAYOUT.MIN_PRACTICE_ROWS,
+      );
     case 'homophone':
-      // 同音異字: 読み見出し + 最大3選択肢 + マージン（経験値）
-      return cellSize * 2.6;
+      return getHomophoneRowHeight(cellSize, QUESTION_HEIGHT.homophone.MAX_OPTIONS);
     case 'readingWriting':
-      // 読み書き統合: 読み行 + 書き行 + 問題間マージン（経験値）
-      return cellSize * 2 + 6;
-    case 'reading':
-    case 'writing':
+      return (
+        cellSize * QUESTION_HEIGHT.readingWriting.RATIO + QUESTION_HEIGHT.readingWriting.EXTRA_MM
+      );
     case 'strokeCount':
+      return cellSize * QUESTION_HEIGHT.strokeCount.RATIO + QUESTION_HEIGHT.strokeCount.EXTRA_MM;
+    case 'strokeOrder':
+      return (
+        Math.max(cellSize, QUESTION_HEIGHT.strokeOrder.MIN_CONTENT_MM) +
+        QUESTION_HEIGHT.strokeOrder.EXTRA_MM
+      );
+    case 'reading':
+      return cellSize * QUESTION_HEIGHT.reading.RATIO + QUESTION_HEIGHT.reading.EXTRA_MM;
+    case 'writing':
     case 'radical':
     case 'okurigana':
     case 'antonym':
-    case 'strokeOrder':
-      return cellSize + 6;
+      return cellSize * QUESTION_HEIGHT.singleRow.RATIO + QUESTION_HEIGHT.singleRow.EXTRA_MM;
     default: {
       const _exhaustive: never = mode;
       console.error(`未対応のモード: ${_exhaustive}`);
-      return cellSize + 6;
+      return cellSize + QUESTION_HEIGHT.singleRow.EXTRA_MM;
     }
   }
 }
 
 /**
- * 1ページあたりの問題数を計算
+ * 実際の問題に合わせた1問の高さ(mm)。
+ * 例文写経は文の折り返し行数、同音異字は選択肢の数と文脈の長さで高さが変わる。
+ */
+export function getQuestionHeight(
+  question: Question,
+  mode: PrintMode,
+  cellSize: number,
+  options?: LayoutOptions,
+): number {
+  if (mode === 'sentence') {
+    const length = Array.from(getSentencePlainText(question.sentence ?? '')).length;
+    return getSentenceRowHeight(
+      cellSize,
+      options?.sentencePracticeRows ?? SENTENCE_LAYOUT.MIN_PRACTICE_ROWS,
+      getSentenceLineCount(length, cellSize),
+    );
+  }
+  if (mode === 'homophone' && question.homophoneQuestion) {
+    const lines = question.homophoneQuestion.options.reduce(
+      (sum, option) =>
+        sum + getHomophoneOptionLineCount(Array.from(option.context).length, cellSize),
+      0,
+    );
+    return getHomophoneRowHeight(cellSize, lines);
+  }
+  return getRowHeight(cellSize, mode, options);
+}
+
+/** 1枚目の見出しで、タイトルが何行に折り返されるか。 */
+export function getTitleLineCount(title: string): number {
+  return Math.max(1, Math.ceil(Array.from(title).length / PAGE_LAYOUT.TITLE_CHARS_PER_LINE));
+}
+
+/**
+ * 見出しの高さ(mm)。1枚目は名前・日付欄のある見出しで、長いタイトルは折り返す分を足す。
+ */
+export function getPageHeaderHeight(pageIndex: number, titleLines = 1): number {
+  if (pageIndex > 0) return PAGE_LAYOUT.NEXT_HEADER_HEIGHT_MM;
+  return (
+    PAGE_LAYOUT.FIRST_HEADER_HEIGHT_MM +
+    (Math.max(1, titleLines) - 1) * PAGE_LAYOUT.TITLE_LINE_HEIGHT_MM
+  );
+}
+
+/** フッターの高さ(mm)。書き順モードはデータ出典の行が加わる。 */
+export function getPageFooterHeight(mode?: PrintMode): number {
+  return mode === 'strokeOrder'
+    ? PAGE_LAYOUT.STROKE_ORDER_FOOTER_HEIGHT_MM
+    : PAGE_LAYOUT.FOOTER_HEIGHT_MM;
+}
+
+/** ページで問題を並べられる高さ(mm)。 */
+export function getPageContentHeight(pageIndex: number, titleLines = 1, mode?: PrintMode): number {
+  return (
+    A4.SAFE_CONTENT_HEIGHT_MM -
+    getPageHeaderHeight(pageIndex, titleLines) -
+    getPageFooterHeight(mode)
+  );
+}
+
+/** 問題をページに詰めるための寸法（ページ数・各ページの高さ・1問の高さ）。 */
+export interface PageLayout {
+  pageCount: number;
+  capacity: (pageIndex: number) => number;
+  heightOf: (question: Question) => number;
+}
+
+export function createPageLayout(
+  mode: PrintMode,
+  cellSize: number,
+  pageCount: number,
+  options?: LayoutOptions & { titleLines?: number },
+): PageLayout {
+  return {
+    pageCount: Math.max(1, pageCount),
+    capacity: (pageIndex) => getPageContentHeight(pageIndex, options?.titleLines, mode),
+    heightOf: (question) => getQuestionHeight(question, mode, cellSize, options),
+  };
+}
+
+/**
+ * 1ページあたりの問題数（代表値）を計算
  * @param cellSize - マスサイズ (mm)
  * @param mode - プリントモード
  * @param options - モード固有のオプション（sentencePracticeRows等）
+ * @param pageIndex - 何枚目か（0始まり）。2枚目以降は見出しが小さいぶん多く入る
  * @returns 1ページに収まる問題数
  */
 export function calculateRowsPerPage(
   cellSize: number,
   mode: PrintMode,
-  options?: LayoutOptions,
+  options?: LayoutOptions & { titleLines?: number },
+  pageIndex = 0,
 ): number {
   if (mode === 'miniTest') return MINI_TEST_QUESTION_COUNT;
-  const availableHeight = A4.SAFE_CONTENT_HEIGHT_MM - A4.HEADER_HEIGHT_MM - A4.FOOTER_HEIGHT_MM;
-  return Math.max(1, Math.floor(availableHeight / getRowHeight(cellSize, mode, options)));
+  return Math.max(
+    1,
+    Math.floor(
+      getPageContentHeight(pageIndex, options?.titleLines, mode) /
+        getRowHeight(cellSize, mode, options),
+    ),
+  );
 }
 
 /** 問題ページと同じA4安全領域を使う解答一覧の最大行数。 */
@@ -126,23 +239,23 @@ export function calculateAnswerRowsPerPage(title: string): number {
 
 /**
  * 例文写経モードの練習行数の動的上限を計算
- * 「A4 1ページに最低 MIN_QUESTIONS_PER_PAGE 問が収まる」制約と
+ * 「1枚目に1行の例文が最低 MIN_QUESTIONS_PER_PAGE 問収まる」制約と
  * 教育的疲労上限 EDU_MAX_PRACTICE_ROWS の小さい方を返す
  *
  * 計算式の導出:
- *   minQ × (cellSize × (1.3 + N) + BOTTOM) ≤ availableHeight
- *   ⇔ N ≤ (availableHeight / minQ − BOTTOM) / cellSize − 1.3
+ *   minQ × (cellSize × (0.3 + 1 + N) + EXTRA) ≤ availableHeight
+ *   ⇔ N ≤ (availableHeight / minQ − EXTRA) / cellSize − 1.3
  *
  * @param cellSize - マスサイズ (mm)
  * @returns 練習行数の上限 (≧ MIN_PRACTICE_ROWS)
  */
 export function calculateMaxSentencePracticeRows(cellSize: number): number {
-  const availableHeight = A4.SAFE_CONTENT_HEIGHT_MM - A4.HEADER_HEIGHT_MM - A4.FOOTER_HEIGHT_MM;
+  const availableHeight = getPageContentHeight(0);
   const baseRatio = SENTENCE_LAYOUT.FURIGANA_PADDING_RATIO + SENTENCE_LAYOUT.EXAMPLE_ROW_RATIO;
   const heightForOne =
-    availableHeight / SENTENCE_LAYOUT.MIN_QUESTIONS_PER_PAGE - SENTENCE_LAYOUT.BOTTOM_MARGIN_MM;
+    availableHeight / SENTENCE_LAYOUT.MIN_QUESTIONS_PER_PAGE - QUESTION_HEIGHT.sentence.EXTRA_MM;
   const maxByLayout = Math.floor(
-    heightForOne / cellSize / SENTENCE_LAYOUT.PRACTICE_ROW_RATIO - baseRatio,
+    (heightForOne / cellSize - baseRatio) / SENTENCE_LAYOUT.PRACTICE_ROW_RATIO,
   );
   return Math.max(
     SENTENCE_LAYOUT.MIN_PRACTICE_ROWS,

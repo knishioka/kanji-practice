@@ -29,7 +29,7 @@ function renderOptions(mode: PrintMode, showAnswerSheet: boolean) {
   const html = renderToStaticMarkup(
     createElement(PrintOptions, {
       settings: { ...baseSettings, mode, showAnswerSheet },
-      rowsPerPage: 10,
+      pageQuestionCounts: [10],
       totalQuestions: 10,
       maxPracticeColumns: 10,
       maxSentencePracticeRows: 5,

@@ -3,7 +3,7 @@
  *
  * 規則（優先順）:
  * 1. 別の問題と同じ漢字を、同じページで共有しない（重複・答えのばれ防止）。
- * 2. 各ページは指定数まで満杯に埋める。
+ * 2. 各ページは高さの許す限り満杯に埋める。
  * 3. 全問題を一巡するまで同じ問題を再出題しない（網羅性）。
  * 4. 問題が1ページ分に足りない場合だけ、ページ内で同じ問題を繰り返す。
  *    その際は出題回数の差を最小にし、同じ問題をできるだけ離し、別の例語を使う。
@@ -20,17 +20,23 @@ export interface PackUnit<T> {
   variants: readonly T[];
 }
 
-export interface PackOptions {
-  /** 生成する問題の総数。 */
-  count: number;
-  /** ページごとの問題数。最後の値を以降のページにも使う。 */
-  pageSizes: readonly number[];
+/** ページの数と大きさ。heightOf を省くと1問=1として、capacity を問題数として扱う。 */
+export interface PackLayout<T> {
+  pageCount: number;
+  capacity: (pageIndex: number) => number;
+  heightOf?: (item: T) => number;
+}
+
+export interface PackOptions<T> extends PackLayout<T> {
   /** ランダム出題なら各周をシャッフルする。 */
   random: boolean;
   rng?: () => number;
   /** 最初の周の先頭に置く単位（復習枠など）。 */
   priorityIds?: readonly string[];
 }
+
+/** 浮動小数の誤差でちょうど収まる問題を落とさないための余裕。 */
+const FIT_EPSILON = 1e-6;
 
 function shuffle<T>(array: readonly T[], rng: () => number): T[] {
   const result = [...array];
@@ -41,30 +47,32 @@ function shuffle<T>(array: readonly T[], rng: () => number): T[] {
   return result;
 }
 
-/** ページごとの問題数の列から、index 番目のページの問題数を返す。 */
-export function getPageSize(pageSizes: readonly number[], pageIndex: number): number {
-  if (pageSizes.length === 0) return 1;
-  return Math.max(1, pageSizes[Math.min(pageIndex, pageSizes.length - 1)]);
+/** 全体を問題数 count の1ページとして扱うレイアウト。 */
+export function singlePageLayout<T>(count: number): PackLayout<T> {
+  return { pageCount: count > 0 ? 1 : 0, capacity: () => count };
 }
 
-/** 問題列をページごとに区切る（packUnitsIntoPages と同じ区切り方）。 */
-export function splitIntoPages<T>(items: readonly T[], pageSizes: readonly number[]): T[][] {
-  const pages: T[][] = [];
-  let start = 0;
-  while (start < items.length) {
-    const size = getPageSize(pageSizes, pages.length);
-    pages.push(items.slice(start, start + size));
-    start += size;
-  }
-  return pages;
+/** ページごとの問題数を指定するレイアウト（最後の値を以降のページにも使う）。 */
+export function pageSizesLayout<T>(pageSizes: readonly number[], pageCount: number): PackLayout<T> {
+  return {
+    pageCount,
+    capacity: (pageIndex) => pageSizes[Math.min(pageIndex, pageSizes.length - 1)] ?? 0,
+  };
 }
 
 export function packUnitsIntoPages<T>(
   units: readonly PackUnit<T>[],
-  { count, pageSizes, random, rng = Math.random, priorityIds = [] }: PackOptions,
-): T[] {
+  {
+    pageCount,
+    capacity,
+    heightOf = () => 1,
+    random,
+    rng = Math.random,
+    priorityIds = [],
+  }: PackOptions<T>,
+): T[][] {
   const usable = units.filter((unit) => unit.variants.length > 0);
-  if (usable.length === 0 || count <= 0) return [];
+  if (usable.length === 0) return [];
 
   const uses = new Map<string, number>();
   const order = new Map(usable.map((unit, index) => [unit.id, index]));
@@ -78,58 +86,58 @@ export function packUnitsIntoPages<T>(
     const ordered = random ? shuffle(rest, rng) : [...rest];
     return first ? [...priorityUnits, ...ordered] : ordered;
   };
+  const nextVariant = (unit: PackUnit<T>) =>
+    unit.variants[(uses.get(unit.id) ?? 0) % unit.variants.length];
 
   let cycle = newCycle(true);
-  const result: T[] = [];
+  const pages: T[][] = [];
 
-  for (let pageIndex = 0; result.length < count; pageIndex++) {
-    const size = getPageSize(pageSizes, pageIndex);
+  for (let pageIndex = 0; pageIndex < pageCount; pageIndex++) {
+    const room = capacity(pageIndex);
+    if (room <= 0) break;
+    const items: T[] = [];
     /** ページ上の位置ごとの単位 id */
     const placed: string[] = [];
     /** 漢字 → それを使っている単位 id */
     const keyOwners = new Map<string, string>();
+    let used = 0;
 
     const isBlocked = (unit: PackUnit<T>) =>
       unit.keys.some((key) => {
         const owner = keyOwners.get(key);
         return owner !== undefined && owner !== unit.id;
       });
-    const isOnPage = (unit: PackUnit<T>) => placed.includes(unit.id);
-    const isFresh = (unit: PackUnit<T>) => !isBlocked(unit) && !isOnPage(unit);
+    const fits = (unit: PackUnit<T>) => used + heightOf(nextVariant(unit)) <= room + FIT_EPSILON;
+    const isFresh = (unit: PackUnit<T>) =>
+      !isBlocked(unit) && !placed.includes(unit.id) && fits(unit);
 
     const take = (unit: PackUnit<T>) => {
-      const used = uses.get(unit.id) ?? 0;
-      uses.set(unit.id, used + 1);
+      const variant = nextVariant(unit);
+      uses.set(unit.id, (uses.get(unit.id) ?? 0) + 1);
       cycle = cycle.filter((item) => item !== unit);
       placed.push(unit.id);
       for (const key of unit.keys) keyOwners.set(key, unit.id);
-      result.push(unit.variants[used % unit.variants.length]);
+      used += Math.max(heightOf(variant), FIT_EPSILON);
+      items.push(variant);
     };
 
-    while (placed.length < size && result.length < count) {
+    const pickNext = (): PackUnit<T> | undefined => {
       if (cycle.length === 0) cycle = newCycle(false);
 
       // 1. 今の周で、このページにまだ出ていない問題
       const inCycle = cycle.find(isFresh);
-      if (inCycle) {
-        take(inCycle);
-        continue;
-      }
+      if (inCycle) return inCycle;
 
       // 2. 周の残りがこのページで使えないなら、残りを持ち越したまま次の周を始める
       if (usable.some(isFresh)) {
         const leftover = cycle;
         cycle = [...leftover, ...newCycle(false).filter((unit) => !leftover.includes(unit))];
-        const next = cycle.find(isFresh);
-        if (next) {
-          take(next);
-          continue;
-        }
+        return cycle.find(isFresh);
       }
 
       // 3. 1ページ分に足りない: 回数が少なく、直前の出題から最も離れた問題を繰り返す
-      const nonBlocked = usable.filter((unit) => !isBlocked(unit));
-      if (nonBlocked.length === 0) break;
+      const nonBlocked = usable.filter((unit) => !isBlocked(unit) && fits(unit));
+      if (nonBlocked.length === 0) return undefined;
       // 直前と同じ問題は、ほかに候補があれば選ばない
       const notAdjacent = nonBlocked.filter((unit) => unit.id !== placed[placed.length - 1]);
       const repeatable = notAdjacent.length > 0 ? notAdjacent : nonBlocked;
@@ -137,7 +145,7 @@ export function packUnitsIntoPages<T>(
         const last = placed.lastIndexOf(unit.id);
         return last === -1 ? Number.POSITIVE_INFINITY : placed.length - last;
       };
-      const best = repeatable.reduce((a, b) => {
+      return repeatable.reduce((a, b) => {
         const usesA = uses.get(a.id) ?? 0;
         const usesB = uses.get(b.id) ?? 0;
         if (usesA !== usesB) return usesB < usesA ? b : a;
@@ -146,34 +154,20 @@ export function packUnitsIntoPages<T>(
         if (distA !== distB) return distB > distA ? b : a;
         return (order.get(b.id) ?? 0) < (order.get(a.id) ?? 0) ? b : a;
       });
-      take(best);
-    }
+    };
 
-    if (placed.length === 0) break;
+    for (;;) {
+      const next = pickNext();
+      if (!next) break;
+      take(next);
+    }
+    // 1問も入らない大きさでも、空のページは作らない
+    if (items.length === 0) take(cycle[0] ?? usable[0]);
+
+    pages.push(items);
   }
 
-  return result;
-}
-
-/**
- * 1ページ内で同じ漢字が繰り返されているときの要約（画面の注記用）。
- * 繰り返しがなければ undefined。
- */
-export function summarizePageRepeats(
-  targets: readonly string[],
-  pageSizes: readonly number[],
-): { distinct: number; minTimes: number; maxTimes: number } | undefined {
-  const pages = splitIntoPages(targets, pageSizes);
-  const repeatedPages = pages.filter((page) => new Set(page).size < page.length);
-  if (repeatedPages.length === 0) return undefined;
-  const counts = new Map<string, number>();
-  for (const target of repeatedPages[0]) counts.set(target, (counts.get(target) ?? 0) + 1);
-  const times = [...counts.values()];
-  return {
-    distinct: counts.size,
-    minTimes: Math.min(...times),
-    maxTimes: Math.max(...times),
-  };
+  return pages;
 }
 
 /** 生成済みの問題から、packUnitsIntoPages で使った単位 id と同じ値を復元する。 */
@@ -183,4 +177,71 @@ export function getQuestionUnitId(question: Question): string {
   }
   if (question.homophoneQuestion) return question.homophoneQuestion.reading;
   return question.kanji.char;
+}
+
+/** ページの配列を1列に並べ、各問題に何枚目か（0始まり）を記録する。 */
+export function flattenPages(pages: readonly Question[][]): Question[] {
+  return pages.flatMap((page, pageIndex) =>
+    page.map((question) => ({ ...question, page: pageIndex })),
+  );
+}
+
+/**
+ * 生成済みの問題を、生成時に決めたページごとに分ける。
+ * page を持たない問題（以前のバージョンで保存されたもの）は fallbackPageSize ごとに区切る。
+ */
+export function groupQuestionsByPage(
+  questions: readonly Question[],
+  fallbackPageSize: number,
+): Question[][] {
+  const size = Math.max(1, fallbackPageSize);
+  const pages: Question[][] = [];
+  questions.forEach((question, index) => {
+    const page = question.page ?? Math.floor(index / size);
+    pages[page] ??= [];
+    pages[page].push(question);
+  });
+  return pages.filter((page) => page !== undefined);
+}
+
+/**
+ * 1ページ内で同じ問題が繰り返されているときの要約（画面の注記用）。
+ * 繰り返しがなければ undefined。
+ */
+export function summarizePageRepeats(
+  pages: readonly (readonly string[])[],
+): { distinct: number; minTimes: number; maxTimes: number } | undefined {
+  const repeated = pages.find((page) => new Set(page).size < page.length);
+  if (!repeated) return undefined;
+  const counts = new Map<string, number>();
+  for (const id of repeated) counts.set(id, (counts.get(id) ?? 0) + 1);
+  const times = [...counts.values()];
+  return {
+    distinct: counts.size,
+    minTimes: Math.min(...times),
+    maxTimes: Math.max(...times),
+  };
+}
+
+/**
+ * 問題の単位をページに詰め、何枚目かを記録した問題の列を返す。
+ * layout を省くと、count 問を1ページとして扱う。
+ */
+export function packQuestions(
+  units: readonly PackUnit<Question>[],
+  {
+    count,
+    random,
+    layout,
+    priorityIds,
+  }: {
+    count: number;
+    random: boolean;
+    layout?: PackLayout<Question>;
+    priorityIds?: readonly string[];
+  },
+): Question[] {
+  return flattenPages(
+    packUnitsIntoPages(units, { ...(layout ?? singlePageLayout(count)), random, priorityIds }),
+  );
 }

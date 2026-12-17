@@ -13,12 +13,19 @@ import {
   calculateMaxSentencePracticeRows,
   calculateModeMaxPracticeCount,
   calculateRowsPerPage,
+  createPageLayout,
+  getTitleLineCount,
+  type PageLayout,
 } from '../utils/layout';
 import {
   canGenerateOkuriganaQuestions,
   generateOkuriganaQuestions,
 } from '../utils/okuriganaQuestionGenerator';
-import { getQuestionUnitId, summarizePageRepeats } from '../utils/pagePacking';
+import {
+  getQuestionUnitId,
+  groupQuestionsByPage,
+  summarizePageRepeats,
+} from '../utils/pagePacking';
 import {
   canGenerateQuestions,
   generateMiniTestQuestions,
@@ -71,29 +78,59 @@ export function SettingsPanel() {
     [excludedKanji, settings.grade],
   );
 
-  // 1ページあたりの問題数（sentenceモードは練習行数も加味）
+  // タイトルの行数（1枚目の見出しの高さに効く。文字を打つたびに作り直さないよう行数だけを見る）
+  const titleLines = getTitleLineCount(settings.title);
+
+  // ページの数と大きさ。問題は1問ずつの高さで、各ページに入るだけ詰める
+  const pageLayout = useMemo(
+    () =>
+      createPageLayout(settings.mode, settings.cellSize, settings.pageCount, {
+        sentencePracticeRows: settings.sentencePracticeRows,
+        titleLines,
+      }),
+    [
+      settings.mode,
+      settings.cellSize,
+      settings.pageCount,
+      settings.sentencePracticeRows,
+      titleLines,
+    ],
+  );
+
+  // 1ページあたりの問題数の目安（1枚目）。復習枠の割合計算にも使う
   const rowsPerPage = useMemo(
     () =>
       calculateRowsPerPage(settings.cellSize, settings.mode, {
         sentencePracticeRows: settings.sentencePracticeRows,
+        titleLines,
       }),
-    [settings.cellSize, settings.mode, settings.sentencePracticeRows],
+    [settings.cellSize, settings.mode, settings.sentencePracticeRows, titleLines],
   );
+  const estimatedTotal =
+    settings.mode === 'miniTest'
+      ? rowsPerPage
+      : rowsPerPage +
+        (settings.pageCount - 1) *
+          calculateRowsPerPage(
+            settings.cellSize,
+            settings.mode,
+            { sentencePracticeRows: settings.sentencePracticeRows },
+            1,
+          );
 
-  // 合計問題数
-  const totalQuestions =
-    settings.mode === 'miniTest' ? rowsPerPage : settings.pageCount * rowsPerPage;
+  // 生成後の各ページの問題数
+  const pages = useMemo(
+    () => groupQuestionsByPage(questions, rowsPerPage),
+    [questions, rowsPerPage],
+  );
 
   // 1枚に同じ問題が繰り返されるとき（出題できる問題が1枚分に足りないとき）の注記
   const pageRepeats = useMemo(
     () =>
       settings.mode === 'miniTest'
         ? undefined
-        : summarizePageRepeats(
-            questions.map((question) => getQuestionUnitId(question)),
-            [rowsPerPage],
-          ),
-    [questions, rowsPerPage, settings.mode],
+        : summarizePageRepeats(pages.map((page) => page.map(getQuestionUnitId))),
+    [pages, settings.mode],
   );
 
   // 最大練習マス数
@@ -116,23 +153,23 @@ export function SettingsPanel() {
       count: number,
       random: boolean,
       excluded: string[],
-      pageSizes: readonly number[],
+      layout: PageLayout,
     ): Question[] => {
       switch (mode) {
         case 'miniTest':
           return generateMiniTestQuestions(grade, random, excluded);
         case 'homophone':
           if (!canGenerateHomophoneQuestions(grade, excluded)) return [];
-          return generateHomophoneQuestions(grade, count, random, excluded, pageSizes);
+          return generateHomophoneQuestions(grade, count, random, excluded, layout);
         case 'radical':
           if (!canGenerateRadicalQuestions(grade, excluded)) return [];
-          return generateRadicalQuestions(grade, count, random, excluded, pageSizes);
+          return generateRadicalQuestions(grade, count, random, excluded, layout);
         case 'okurigana':
           if (!canGenerateOkuriganaQuestions(grade, excluded)) return [];
-          return generateOkuriganaQuestions(grade, count, random, excluded, pageSizes);
+          return generateOkuriganaQuestions(grade, count, random, excluded, layout);
         case 'antonym':
           if (!canGenerateAntonymQuestions(grade, excluded)) return [];
-          return generateAntonymQuestions(grade, count, random, excluded, 'mixed', pageSizes);
+          return generateAntonymQuestions(grade, count, random, excluded, 'mixed', layout);
         default:
           if (!canGenerateQuestions(grade, excluded)) return [];
           return generateQuestions(
@@ -144,7 +181,7 @@ export function SettingsPanel() {
             settings.reviewEnabled && supportsReview(mode)
               ? { ratio: settings.reviewRatio, history: useStore.getState().practiceHistory }
               : undefined,
-            pageSizes,
+            layout,
           );
       }
     },
@@ -158,10 +195,10 @@ export function SettingsPanel() {
       const questions = generateQuestionsForMode(
         settings.grade,
         settings.mode,
-        totalQuestions,
+        estimatedTotal,
         settings.random,
         effectiveExcluded,
-        [rowsPerPage],
+        pageLayout,
       );
       setGenerationError(questions.length === 0);
       setQuestions(questions);
@@ -169,8 +206,8 @@ export function SettingsPanel() {
   }, [
     settings.grade,
     settings.mode,
-    totalQuestions,
-    rowsPerPage,
+    estimatedTotal,
+    pageLayout,
     settings.random,
     effectiveExcluded,
     generationCounter,
@@ -248,8 +285,8 @@ export function SettingsPanel() {
 
       <PrintOptions
         settings={settings}
-        rowsPerPage={rowsPerPage}
-        totalQuestions={settings.mode === 'miniTest' ? questions.length : totalQuestions}
+        pageQuestionCounts={pages.map((page) => page.length)}
+        totalQuestions={questions.length}
         maxPracticeColumns={maxPracticeColumns}
         maxSentencePracticeRows={maxSentencePracticeRows}
         onSettingsChange={setSettings}

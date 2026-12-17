@@ -5,7 +5,7 @@
 
 import { getKanjiByGradeFiltered } from '../data/kanji';
 import type { Grade, Kanji, Question } from '../types';
-import { type PackUnit, packUnitsIntoPages } from './pagePacking';
+import { type PackLayout, type PackUnit, packQuestions } from './pagePacking';
 
 interface AntonymPair {
   source: Kanji;
@@ -68,7 +68,7 @@ export function generateAntonymQuestions(
   random: boolean,
   excludedChars: string[] = [],
   questionType: 'antonym' | 'synonym' | 'mixed' = 'mixed',
-  pageSizes: readonly number[] = [count],
+  layout?: PackLayout<Question>,
 ): Question[] {
   // 学年に応じた漢字プールを取得
   const kanjiPool = getKanjiByGradeFiltered([grade], excludedChars);
@@ -96,7 +96,7 @@ export function generateAntonymQuestions(
     ],
   }));
 
-  return packUnitsIntoPages(units, { count, pageSizes, random });
+  return packQuestions(units, { count, random, layout });
 }
 
 /**

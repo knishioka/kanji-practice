@@ -2,13 +2,15 @@ import { describe, expect, it } from 'vitest';
 import type { Grade, PrintMode, Question } from '../../types';
 import { generateAntonymQuestions } from '../antonymQuestionGenerator';
 import { generateHomophoneQuestions } from '../homophoneQuestionGenerator';
-import { calculateRowsPerPage } from '../layout';
+import { createPageLayout, getPageContentHeight, getRowHeight } from '../layout';
 import { generateOkuriganaQuestions } from '../okuriganaQuestionGenerator';
 import {
   getQuestionUnitId,
+  groupQuestionsByPage,
   type PackUnit,
   packUnitsIntoPages,
-  splitIntoPages,
+  pageSizesLayout,
+  singlePageLayout,
   summarizePageRepeats,
 } from '../pagePacking';
 import { generateQuestions } from '../questionGenerator';
@@ -54,14 +56,13 @@ function sharesKanjiWithOtherQuestion(page: Question[]): boolean {
 describe('packUnitsIntoPages', () => {
   it('問題が足りるときは各ページを満杯にし、ページ内で重複させない', () => {
     const units = Array.from({ length: 30 }, (_, i) => unit(`k${i}`));
-    const result = packUnitsIntoPages(units, {
-      count: 33,
-      pageSizes: [11],
+    const pages = packUnitsIntoPages(units, {
+      ...pageSizesLayout([11], 3),
       random: true,
       rng: seededRng(1),
     });
-    expect(result).toHaveLength(33);
-    for (const page of splitIntoPages(result, [11])) {
+    expect(pages).toHaveLength(3);
+    for (const page of pages) {
       expect(page).toHaveLength(11);
       expect(new Set(page).size).toBe(11);
     }
@@ -70,11 +71,10 @@ describe('packUnitsIntoPages', () => {
   it('全問題を一巡するまで同じ問題を再出題しない', () => {
     const units = Array.from({ length: 20 }, (_, i) => unit(`k${i}`));
     const result = packUnitsIntoPages(units, {
-      count: 40,
-      pageSizes: [11],
+      ...pageSizesLayout([10], 4),
       random: true,
       rng: seededRng(2),
-    });
+    }).flat();
     expect(new Set(result.slice(0, 20)).size).toBe(20);
     const counts = new Map<string, number>();
     for (const id of result) counts.set(id, (counts.get(id) ?? 0) + 1);
@@ -85,14 +85,13 @@ describe('packUnitsIntoPages', () => {
     // 13問の周を11問ページに詰めると、2ページ目の途中で周が切り替わる
     for (let seed = 1; seed <= 50; seed++) {
       const units = Array.from({ length: 13 }, (_, i) => unit(`k${i}`));
-      const result = packUnitsIntoPages(units, {
-        count: 44,
-        pageSizes: [11],
+      const pages = packUnitsIntoPages(units, {
+        ...pageSizesLayout([11], 4),
         random: true,
         rng: seededRng(seed),
       });
-      expect(result).toHaveLength(44);
-      for (const page of splitIntoPages(result, [11])) {
+      for (const page of pages) {
+        expect(page).toHaveLength(11);
         expect(new Set(page).size).toBe(page.length);
       }
     }
@@ -100,20 +99,19 @@ describe('packUnitsIntoPages', () => {
 
   it('1ページ分に足りないときは満杯まで埋め、回数の差は1回まで・隣り合わせない', () => {
     const units = ['一', '二', '三'].map((id) => unit(id, [id], [`${id}a`, `${id}b`, `${id}c`]));
-    const result = packUnitsIntoPages(units, {
-      count: 11,
-      pageSizes: [11],
+    const [page] = packUnitsIntoPages(units, {
+      ...singlePageLayout(11),
       random: true,
       rng: seededRng(3),
     });
-    expect(result).toHaveLength(11);
-    const ids = result.map((variant) => variant[0]);
+    expect(page).toHaveLength(11);
+    const ids = page.map((variant) => variant[0]);
     for (let i = 1; i < ids.length; i++) expect(ids[i]).not.toBe(ids[i - 1]);
     const counts = ['一', '二', '三'].map((id) => ids.filter((x) => x === id).length);
     expect(Math.max(...counts) - Math.min(...counts)).toBeLessThanOrEqual(1);
     // 繰り返しでは別の例語を使う
-    expect(result.filter((variant) => variant === '一a').length).toBeLessThanOrEqual(2);
-    expect(result).toContain('一b');
+    expect(page.filter((variant) => variant === '一a').length).toBeLessThanOrEqual(2);
+    expect(page).toContain('一b');
   });
 
   it('同じ漢字を含む別の問題は、同じページに置かない', () => {
@@ -123,34 +121,55 @@ describe('packUnitsIntoPages', () => {
       unit('近-遠', ['近', '遠']),
       unit('高-低', ['高', '低']),
     ];
-    const result = packUnitsIntoPages(units, {
-      count: 6,
-      pageSizes: [3],
+    const pages = packUnitsIntoPages(units, {
+      ...pageSizesLayout([3], 2),
       random: true,
       rng: seededRng(4),
     });
-    expect(result).toHaveLength(6);
-    for (const page of splitIntoPages(result, [3])) {
+    for (const page of pages) {
+      expect(page).toHaveLength(3);
       expect(page.includes('遠-近') && page.includes('近-遠')).toBe(false);
     }
   });
 
   it('復習枠の問題を最初の周の先頭に置き、通常枠で重複させない', () => {
     const units = Array.from({ length: 15 }, (_, i) => unit(`k${i}`));
-    const result = packUnitsIntoPages(units, {
-      count: 11,
-      pageSizes: [11],
+    const [page] = packUnitsIntoPages(units, {
+      ...singlePageLayout(11),
       random: true,
       rng: seededRng(5),
       priorityIds: ['k7', 'k3'],
     });
-    expect(result.slice(0, 2)).toEqual(['k7', 'k3']);
-    expect(new Set(result).size).toBe(11);
+    expect(page.slice(0, 2)).toEqual(['k7', 'k3']);
+    expect(new Set(page).size).toBe(11);
+  });
+
+  it('高さで詰めるときは、収まらない問題を飛ばして短い問題で埋める', () => {
+    const heights: Record<string, number> = { a: 50, b: 50, c: 30, d: 10, e: 10 };
+    const units = Object.keys(heights).map((id) => unit(id));
+    const pages = packUnitsIntoPages(units, {
+      pageCount: 2,
+      capacity: () => 100,
+      heightOf: (id) => heights[id],
+      random: false,
+    });
+    expect(pages[0]).toEqual(['a', 'b']);
+    expect(pages[1]).toEqual(['c', 'd', 'e', 'a']);
+  });
+
+  it('1問もページに入らない高さでも空のページは作らない', () => {
+    const pages = packUnitsIntoPages([unit('a')], {
+      pageCount: 1,
+      capacity: () => 10,
+      heightOf: () => 20,
+      random: false,
+    });
+    expect(pages).toEqual([['a']]);
   });
 
   it('ランダムでなければ元の順に並べる', () => {
     const units = ['a', 'b', 'c', 'd'].map((id) => unit(id));
-    expect(packUnitsIntoPages(units, { count: 4, pageSizes: [4], random: false })).toEqual([
+    expect(packUnitsIntoPages(units, { ...singlePageLayout(4), random: false }).flat()).toEqual([
       'a',
       'b',
       'c',
@@ -159,15 +178,15 @@ describe('packUnitsIntoPages', () => {
   });
 
   it('単位がないか問題数が0なら空配列を返す', () => {
-    expect(packUnitsIntoPages([], { count: 5, pageSizes: [5], random: true })).toEqual([]);
-    expect(packUnitsIntoPages([unit('a')], { count: 0, pageSizes: [5], random: true })).toEqual([]);
+    expect(packUnitsIntoPages([], { ...singlePageLayout(5), random: true })).toEqual([]);
+    expect(packUnitsIntoPages([unit('a')], { ...singlePageLayout(0), random: true })).toEqual([]);
   });
 });
 
 describe('summarizePageRepeats', () => {
   it('繰り返しがなければ undefined、あれば種類数と回数の範囲を返す', () => {
-    expect(summarizePageRepeats(['a', 'b', 'c'], [3])).toBeUndefined();
-    expect(summarizePageRepeats(['a', 'b', 'a', 'b', 'a'], [5])).toEqual({
+    expect(summarizePageRepeats([['a', 'b', 'c']])).toBeUndefined();
+    expect(summarizePageRepeats([['a', 'b', 'a', 'b', 'a']])).toEqual({
       distinct: 2,
       minTimes: 2,
       maxTimes: 3,
@@ -177,33 +196,47 @@ describe('summarizePageRepeats', () => {
 
 describe('全モードの生成結果（ページ単位）', () => {
   const grades: Grade[] = [1, 2, 3, 4, 5, 6];
-  const cellSizes = [12, 15, 25];
+  const cellSizes = [12, 15, 18, 25];
   const PAGE_COUNT = 3;
-  const generators: [PrintMode, (grade: Grade, count: number, pageSize: number) => Question[]][] = [
-    ['writing', (g, c, p) => generateQuestions(g, c, true, [], [], undefined, [p])],
-    ['radical', (g, c, p) => generateRadicalQuestions(g, c, true, [], [p])],
-    ['okurigana', (g, c, p) => generateOkuriganaQuestions(g, c, true, [], [p])],
-    ['homophone', (g, c, p) => generateHomophoneQuestions(g, c, true, [], [p])],
-    ['antonym', (g, c, p) => generateAntonymQuestions(g, c, true, [], 'mixed', [p])],
+  type Generate = (grade: Grade, layout: ReturnType<typeof createPageLayout>) => Question[];
+  const kanjiModes: Generate = (g, l) => generateQuestions(g, 0, true, [], [], undefined, l);
+  const generators: [PrintMode, Generate][] = [
+    ['reading', kanjiModes],
+    ['writing', kanjiModes],
+    ['sentence', kanjiModes],
+    ['strokeCount', kanjiModes],
+    ['strokeOrder', kanjiModes],
+    ['readingWriting', kanjiModes],
+    ['radical', (g, l) => generateRadicalQuestions(g, 0, true, [], l)],
+    ['okurigana', (g, l) => generateOkuriganaQuestions(g, 0, true, [], l)],
+    ['homophone', (g, l) => generateHomophoneQuestions(g, 0, true, [], l)],
+    ['antonym', (g, l) => generateAntonymQuestions(g, 0, true, [], 'mixed', l)],
   ];
 
   for (const [mode, generate] of generators) {
-    it(`${mode}: 各ページが満杯で、別の問題と漢字を共有しない`, () => {
+    it(`${mode}: 各ページが紙面に収まり、別の問題と漢字を共有しない`, () => {
       for (const grade of grades) {
         for (const cellSize of cellSizes) {
-          const pageSize = calculateRowsPerPage(cellSize, mode);
-          const questions = generate(grade, pageSize * PAGE_COUNT, pageSize);
+          const options = { sentencePracticeRows: 2 };
+          const layout = createPageLayout(mode, cellSize, PAGE_COUNT, options);
+          const questions = generate(grade, layout);
           if (questions.length === 0) continue;
-          expect(questions).toHaveLength(pageSize * PAGE_COUNT);
-          for (const page of splitIntoPages(questions, [pageSize])) {
-            expect(page).toHaveLength(pageSize);
+          const pages = groupQuestionsByPage(questions, 1);
+          expect(pages).toHaveLength(PAGE_COUNT);
+          pages.forEach((page, pageIndex) => {
+            const used = page.reduce((sum, q) => sum + layout.heightOf(q), 0);
+            const room = getPageContentHeight(pageIndex, 1, mode);
+            expect(used).toBeLessThanOrEqual(room + 1e-6);
+            // 高さが一定のモードは、同じ高さの問題がもう1問入る余白を残さない
+            if (mode !== 'sentence' && mode !== 'homophone') {
+              expect(room - used).toBeLessThan(getRowHeight(cellSize, mode, options));
+            }
             expect(sharesKanjiWithOtherQuestion(page)).toBe(false);
             const ids = page.map(getQuestionUnitId);
-            for (let i = 1; i < ids.length; i++) {
-              // 繰り返しは1ページ分に足りないときだけ起き、隣り合わない
-              if (new Set(ids).size > 1) expect(ids[i]).not.toBe(ids[i - 1]);
+            if (new Set(ids).size > 1) {
+              for (let i = 1; i < ids.length; i++) expect(ids[i]).not.toBe(ids[i - 1]);
             }
-          }
+          });
         }
       }
     });
@@ -212,23 +245,27 @@ describe('全モードの生成結果（ページ単位）', () => {
   it('漢字モードは学年の漢字が足りるので、ページ内の重複がない', () => {
     for (const grade of grades) {
       for (const cellSize of cellSizes) {
-        const pageSize = calculateRowsPerPage(cellSize, 'reading');
-        const questions = generateQuestions(grade, pageSize * PAGE_COUNT, true, [], [], undefined, [
-          pageSize,
-        ]);
-        for (const page of splitIntoPages(questions, [pageSize])) {
+        const layout = createPageLayout('reading', cellSize, PAGE_COUNT);
+        const questions = generateQuestions(grade, 0, true, [], [], undefined, layout);
+        for (const page of groupQuestionsByPage(questions, 1)) {
           expect(new Set(page.map((q) => q.kanji.char)).size).toBe(page.length);
         }
       }
     }
   });
 
+  it('2枚目以降は見出しが小さいぶん、1枚目以上の問題が入る', () => {
+    const layout = createPageLayout('writing', 15, 2);
+    const questions = generateQuestions(2, 0, true, [], [], undefined, layout);
+    const [first, second] = groupQuestionsByPage(questions, 1);
+    expect(first.length).toBeGreaterThanOrEqual(13);
+    expect(second.length).toBeGreaterThanOrEqual(first.length);
+  });
+
   it('重点漢字が1枚分に足りなくても満杯まで埋め、例語を変えて隣り合わせない', () => {
-    const pageSize = calculateRowsPerPage(15, 'writing');
-    const questions = generateQuestions(1, pageSize, true, [], ['山', '川', '大'], undefined, [
-      pageSize,
-    ]);
-    expect(questions).toHaveLength(pageSize);
+    const layout = createPageLayout('writing', 15, 1);
+    const questions = generateQuestions(1, 0, true, [], ['山', '川', '大'], undefined, layout);
+    expect(questions.length).toBeGreaterThanOrEqual(13);
     const chars = questions.map((q) => q.kanji.char);
     for (let i = 1; i < chars.length; i++) expect(chars[i]).not.toBe(chars[i - 1]);
     const counts = ['山', '川', '大'].map((char) => chars.filter((c) => c === char).length);
