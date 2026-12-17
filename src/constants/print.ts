@@ -98,7 +98,7 @@ export const QUESTION_HEIGHT = {
   strokeOrder: { RATIO: 1, EXTRA_MM: 3.3, MIN_CONTENT_MM: 15 }, // 情報欄3行が最低15mm
   strokeCount: { RATIO: 1.37, EXTRA_MM: 3.3 },
   readingWriting: { RATIO: 2, EXTRA_MM: 3.8 },
-  // 書き順ステップ: ステップ図の行数 × (図 + すき間) + 段の間 + マス c + EXTRA_MM
+  // 書き順ステップ: ステップ図の行数 × 図 + (行数 - 1) × すき間 + 段の間 + マス c + EXTRA_MM
   strokeSteps: { EXTRA_MM: 3.3 },
   // 文の書き取り: 行数 × c × (ふりがなの段 + 空欄のマス) + 行間 + EXTRA_MM
   sentenceWriting: { EXTRA_MM: 3.3 },
