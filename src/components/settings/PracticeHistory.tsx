@@ -1,7 +1,100 @@
+import { useState } from 'react';
 import { useStore } from '../../store/useStore';
+import type { PracticeHistoryEntry } from '../../types';
+import { getMiniTestChoices } from '../../utils/practiceHistory';
+import { Modal } from '../modals/Modal';
 import { modes } from './config';
 
 const VISIBLE_HISTORY_COUNT = 5;
+
+function MistakePractice({ entry }: { entry: PracticeHistoryEntry }) {
+  const { grade } = entry;
+  const { excludedKanji, focusKanji, setFocusKanji, setSettings } = useStore();
+  const [selection, setSelection] = useState<string[] | null>(null);
+  const choices = getMiniTestChoices(entry, excludedKanji[grade]);
+  if (!choices.length) return null;
+
+  const close = () => setSelection(null);
+  const apply = () => {
+    if (!selection?.length) return;
+    if (
+      focusKanji[grade]?.length &&
+      !window.confirm(`${grade}年生の重点漢字を選んだ字に置き換えますか？`)
+    )
+      return;
+    setFocusKanji(grade, selection);
+    setSettings({ grade, mode: 'readingWriting' });
+    close();
+  };
+
+  return (
+    <>
+      <button
+        type="button"
+        className="btn-primary w-full text-sm"
+        aria-haspopup="dialog"
+        onClick={() => setSelection([])}
+      >
+        まちがえた字を練習
+      </button>
+      {selection && (
+        <Modal isOpen onClose={close} title={`${grade}年生のまちがえた字を練習`}>
+          <div className="space-y-4 p-4">
+            <p className="text-sm">
+              まちがえた字を選んでください。選んだ字を重点漢字にして、読み・書き練習を作ります。
+            </p>
+            {choices.some((choice) => choice.excluded) && (
+              <p className="text-sm font-semibold">「除外中」の字は重点漢字にできません。</p>
+            )}
+            <div className="grid grid-cols-5 gap-2 sm:grid-cols-10">
+              {choices.map(({ char, excluded }) => {
+                const pressed = selection.includes(char);
+                return (
+                  <button
+                    key={char}
+                    type="button"
+                    aria-pressed={pressed}
+                    disabled={excluded}
+                    className="flex min-h-14 flex-col items-center justify-center rounded-lg border text-2xl disabled:opacity-60"
+                    style={{
+                      borderColor: pressed ? 'var(--color-primary)' : 'var(--color-border)',
+                      backgroundColor: pressed ? 'var(--color-primary)' : 'var(--color-bg-card)',
+                      color: pressed ? 'white' : 'var(--color-text)',
+                    }}
+                    onClick={() =>
+                      setSelection(
+                        pressed ? selection.filter((c) => c !== char) : [...selection, char],
+                      )
+                    }
+                  >
+                    {char}
+                    {excluded && <span className="text-xs">除外中</span>}
+                  </button>
+                );
+              })}
+            </div>
+            <div className="flex flex-wrap items-center justify-end gap-4">
+              <span aria-live="polite" className="mr-auto text-sm">
+                {selection.length}字を選択中
+              </span>
+              <button type="button" onClick={close}>
+                キャンセル
+              </button>
+              <button
+                type="button"
+                className="btn-primary disabled:opacity-50"
+                disabled={!selection.length}
+                onClick={apply}
+              >
+                練習プリントを作る
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
+    </>
+  );
+}
 
 export function PracticeHistory() {
   const { practiceHistory, restorePracticeHistory, clearPracticeHistory } = useStore();
@@ -53,6 +146,7 @@ export function PracticeHistory() {
               >
                 同じ設定で作る
               </button>
+              <MistakePractice entry={entry} />
             </li>
           );
         })}
