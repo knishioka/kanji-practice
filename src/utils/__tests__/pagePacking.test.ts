@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Grade, PrintMode, Question } from '../../types';
 import { generateAntonymQuestions } from '../antonymQuestionGenerator';
+import { generateConfusableQuestions } from '../confusableQuestionGenerator';
 import { generateHomophoneQuestions } from '../homophoneQuestionGenerator';
 import { createPageLayout, getPageContentHeight, getRowHeight } from '../layout';
 import { generateOkuriganaQuestions } from '../okuriganaQuestionGenerator';
@@ -15,6 +16,7 @@ import {
 } from '../pagePacking';
 import { generateQuestions } from '../questionGenerator';
 import { generateRadicalQuestions } from '../radicalQuestionGenerator';
+import { isKanjiChar } from '../sentenceRuby';
 
 function seededRng(seed: number) {
   let state = seed;
@@ -35,6 +37,13 @@ function questionKeys(question: Question): string[] {
   }
   if (question.homophoneQuestion) {
     return question.homophoneQuestion.options.map((option) => option.kanji);
+  }
+  if (question.confusableQuestion) {
+    // 紙面に出るまちがった語の字も、ほかの問題の答えと重ねない
+    return [
+      question.kanji.char,
+      ...Array.from(question.confusableQuestion.wrongWord).filter(isKanjiChar),
+    ];
   }
   return [question.kanji.char];
 }
@@ -216,6 +225,7 @@ describe('全モードの生成結果（ページ単位）', () => {
     ['okurigana', (g, l) => generateOkuriganaQuestions(g, 0, true, [], l)],
     ['homophone', (g, l) => generateHomophoneQuestions(g, 0, true, [], l)],
     ['antonym', (g, l) => generateAntonymQuestions(g, 0, true, [], 'mixed', l)],
+    ['confusable', (g, l) => generateConfusableQuestions(g, 0, true, [], l)],
   ];
 
   for (const [mode, generate] of generators) {

@@ -64,7 +64,7 @@ export function countEffectiveKanji(
 /**
  * 指定学年までに学習済みの漢字セットを生成
  */
-function createAllowedKanjiSet(grade: Grade): Set<string> {
+export function createAllowedKanjiSet(grade: Grade): Set<string> {
   return new Set(allKanji.filter((kanji) => kanji.grade <= grade).map((kanji) => kanji.char));
 }
 
@@ -73,7 +73,7 @@ function createAllowedKanjiSet(grade: Grade): Set<string> {
  *
  * 々は漢字ではなく繰り返し記号のため、学年別漢字セットに含まれていなくても許可する。
  */
-function containsOnlyAllowedKanji(text: string, allowedKanji: Set<string>): boolean {
+export function containsOnlyAllowedKanji(text: string, allowedKanji: Set<string>): boolean {
   return Array.from(text).every(
     (char) => char === '々' || !isKanjiChar(char) || allowedKanji.has(char),
   );

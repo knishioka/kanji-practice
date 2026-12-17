@@ -133,3 +133,12 @@ export const SENTENCE_WRITING_LAYOUT = {
   BOX_GAP_MM: 0.5,
   LINE_GAP_MM: 1.5, // 折り返した行の間
 } as const;
+
+// 誤字直しモード: まちがいを含む語（上によみ）→ まちがった字の□ → 正しい字の□
+export const CONFUSABLE_LAYOUT = {
+  WORD_RATIO: 0.6, // 語の文字の大きさ（マスサイズ比）
+  RUBY_RATIO: 0.25, // よみの文字の大きさ
+  WORD_COLUMN_CHARS: 6, // 語の欄の幅（文字数）。答えの□の位置をそろえる
+  ARROW_RATIO: 0.45,
+  RUBY_GAP_RATIO: 0.05, // よみと語の間
+} as const;

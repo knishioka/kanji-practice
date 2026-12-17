@@ -18,6 +18,7 @@ export function supportsAnswerSheet(mode: PrintMode): boolean {
     case 'homophone':
     case 'antonym':
     case 'sentenceWriting':
+    case 'confusable':
     case 'miniTest':
       return true;
     case 'writing':
@@ -91,6 +92,15 @@ function getAnswer(
     }
     case 'sentenceWriting':
       return describeSentenceWriting(question);
+    case 'confusable': {
+      const confusable = question.confusableQuestion;
+      return confusable
+        ? {
+            prompt: `${confusable.wrongWord}（${confusable.reading}）`,
+            answer: `${confusable.wrongKanji} → ${confusable.answerKanji}`,
+          }
+        : missing;
+    }
     case 'writing':
     case 'sentence':
     case 'strokeOrder':
