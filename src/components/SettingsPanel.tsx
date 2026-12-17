@@ -196,6 +196,7 @@ export function SettingsPanel() {
                 }
               : undefined,
             layout,
+            mode,
           );
       }
     },

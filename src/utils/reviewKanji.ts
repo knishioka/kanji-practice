@@ -9,6 +9,7 @@ export function supportsReview(mode: PrintMode): boolean {
     case 'strokeCount':
     case 'strokeOrder':
     case 'strokeSteps':
+    case 'sentenceWriting':
     case 'readingWriting':
       return true;
     case 'homophone':

@@ -25,6 +25,7 @@ import {
 } from './print';
 import { AnswerSheet } from './print/AnswerSheet';
 import { MiniTestPage } from './print/MiniTestPage';
+import { SentenceWritingQuestion } from './print/SentenceWritingQuestion';
 import { StrokeStepsQuestion } from './print/StrokeStepsQuestion';
 
 interface Props {
@@ -232,6 +233,15 @@ export const PrintablePages = forwardRef<HTMLDivElement, Props>(function Printab
             cellSize={settings.cellSize}
             practiceCount={safePracticeCount}
             gridStyle={settings.gridStyle}
+          />
+        );
+      case 'sentenceWriting':
+        return (
+          <SentenceWritingQuestion
+            key={index}
+            question={question}
+            questionNumber={questionNumber}
+            cellSize={settings.cellSize}
           />
         );
       case 'readingWriting':

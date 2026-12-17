@@ -13,12 +13,14 @@ import {
   QUESTION_HEIGHT,
   ROW_LAYOUT,
   SENTENCE_LAYOUT,
+  SENTENCE_WRITING_LAYOUT,
   STROKE_ORDER_LAYOUT,
   STROKE_STEPS_LAYOUT,
   WRITING_MODE_SAFE_WIDTH_MM,
 } from '../constants/print';
 import type { PrintMode, Question } from '../types';
 import { usesKanjiVG } from './kanjiVG';
+import { getSentenceWritingSegments, splitClozeLines } from './sentenceCloze';
 import { getSentencePlainText } from './sentenceRuby';
 import { pxToMm } from './units';
 
@@ -81,6 +83,15 @@ function getStrokeStepsRowHeight(cellSize: number, strokeCount: number): number 
   );
 }
 
+function getSentenceWritingRowHeight(cellSize: number, lines: number): number {
+  const { RUBY_ROW_RATIO, BOX_RATIO, LINE_GAP_MM } = SENTENCE_WRITING_LAYOUT;
+  return (
+    lines * cellSize * (RUBY_ROW_RATIO + BOX_RATIO) +
+    (lines - 1) * LINE_GAP_MM +
+    QUESTION_HEIGHT.sentenceWriting.EXTRA_MM
+  );
+}
+
 function getHomophoneRowHeight(cellSize: number, optionLines: number): number {
   const { HEAD_RATIO, OPTION_RATIO } = QUESTION_HEIGHT.homophone;
   return cellSize * (HEAD_RATIO + OPTION_RATIO * optionLines);
@@ -109,6 +120,9 @@ export function getRowHeight(cellSize: number, mode: PrintMode, options?: Layout
       );
     case 'homophone':
       return getHomophoneRowHeight(cellSize, QUESTION_HEIGHT.homophone.MAX_OPTIONS);
+    case 'sentenceWriting':
+      // 代表値: 文が1行に収まる場合
+      return getSentenceWritingRowHeight(cellSize, 1);
     case 'strokeSteps':
       // 代表値: ステップ図が1行に収まる場合
       return getStrokeStepsRowHeight(cellSize, 1);
@@ -154,6 +168,12 @@ export function getQuestionHeight(
       cellSize,
       options?.sentencePracticeRows ?? SENTENCE_LAYOUT.MIN_PRACTICE_ROWS,
       getSentenceLineCount(length, cellSize),
+    );
+  }
+  if (mode === 'sentenceWriting') {
+    return getSentenceWritingRowHeight(
+      cellSize,
+      splitClozeLines(getSentenceWritingSegments(question), cellSize).length,
     );
   }
   if (mode === 'strokeSteps') {
