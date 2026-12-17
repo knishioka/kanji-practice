@@ -5,6 +5,7 @@
 
 import { getKanjiByGradeFiltered } from '../data/kanji';
 import type { Grade, Kanji, Question } from '../types';
+import { type PackUnit, packUnitsIntoPages } from './pagePacking';
 
 /**
  * 配列をシャッフル（Fisher-Yates）
@@ -50,22 +51,12 @@ export function generateOkuriganaQuestions(
   count: number,
   random: boolean,
   excludedChars: string[] = [],
+  pageSizes: readonly number[] = [count],
 ): Question[] {
   const kanjiPool = getKanjiByGradeFiltered([grade], excludedChars);
-  const okuriganaData = getKanjiWithOkurigana(kanjiPool);
-
-  if (okuriganaData.length === 0) {
-    return [];
-  }
-
-  const questions: Question[] = [];
-  const orderedPool = random ? shuffleArray(okuriganaData) : okuriganaData;
-
-  let poolIndex = 0;
-  while (questions.length < count) {
-    const { kanji, example } = orderedPool[poolIndex % orderedPool.length];
-
-    questions.push({
+  // 同じ漢字の送りがな例は1つの単位にまとめ、繰り返すときに別の語を使う
+  const units: PackUnit<Question>[] = kanjiPool.flatMap((kanji) => {
+    const examples = getKanjiWithOkurigana([kanji]).map(({ example }) => ({
       kanji,
       reading: example.reading,
       okuriganaQuestion: {
@@ -74,21 +65,14 @@ export function generateOkuriganaQuestions(
         fullWord: example.word,
         hint: example.reading,
       },
-    });
+    }));
+    if (examples.length === 0) return [];
+    return [
+      { id: kanji.char, keys: [kanji.char], variants: random ? shuffleArray(examples) : examples },
+    ];
+  });
 
-    poolIndex++;
-
-    // プールを使い切ったらシャッフルして再利用
-    if (poolIndex >= orderedPool.length && questions.length < count) {
-      poolIndex = 0;
-      if (random) {
-        const reshuffled = shuffleArray(orderedPool);
-        orderedPool.splice(0, orderedPool.length, ...reshuffled);
-      }
-    }
-  }
-
-  return questions.slice(0, count);
+  return packUnitsIntoPages(units, { count, pageSizes, random });
 }
 
 /**

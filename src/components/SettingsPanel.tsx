@@ -18,6 +18,7 @@ import {
   canGenerateOkuriganaQuestions,
   generateOkuriganaQuestions,
 } from '../utils/okuriganaQuestionGenerator';
+import { getQuestionUnitId, summarizePageRepeats } from '../utils/pagePacking';
 import {
   canGenerateQuestions,
   generateMiniTestQuestions,
@@ -83,6 +84,18 @@ export function SettingsPanel() {
   const totalQuestions =
     settings.mode === 'miniTest' ? rowsPerPage : settings.pageCount * rowsPerPage;
 
+  // 1枚に同じ問題が繰り返されるとき（出題できる問題が1枚分に足りないとき）の注記
+  const pageRepeats = useMemo(
+    () =>
+      settings.mode === 'miniTest'
+        ? undefined
+        : summarizePageRepeats(
+            questions.map((question) => getQuestionUnitId(question)),
+            [rowsPerPage],
+          ),
+    [questions, rowsPerPage, settings.mode],
+  );
+
   // 最大練習マス数
   const maxPracticeColumns = useMemo(
     () => calculateMaxPracticeColumns(settings.cellSize),
@@ -103,22 +116,23 @@ export function SettingsPanel() {
       count: number,
       random: boolean,
       excluded: string[],
+      pageSizes: readonly number[],
     ): Question[] => {
       switch (mode) {
         case 'miniTest':
           return generateMiniTestQuestions(grade, random, excluded);
         case 'homophone':
           if (!canGenerateHomophoneQuestions(grade, excluded)) return [];
-          return generateHomophoneQuestions(grade, count, random, excluded);
+          return generateHomophoneQuestions(grade, count, random, excluded, pageSizes);
         case 'radical':
           if (!canGenerateRadicalQuestions(grade, excluded)) return [];
-          return generateRadicalQuestions(grade, count, random, excluded);
+          return generateRadicalQuestions(grade, count, random, excluded, pageSizes);
         case 'okurigana':
           if (!canGenerateOkuriganaQuestions(grade, excluded)) return [];
-          return generateOkuriganaQuestions(grade, count, random, excluded);
+          return generateOkuriganaQuestions(grade, count, random, excluded, pageSizes);
         case 'antonym':
           if (!canGenerateAntonymQuestions(grade, excluded)) return [];
-          return generateAntonymQuestions(grade, count, random, excluded);
+          return generateAntonymQuestions(grade, count, random, excluded, 'mixed', pageSizes);
         default:
           if (!canGenerateQuestions(grade, excluded)) return [];
           return generateQuestions(
@@ -130,6 +144,7 @@ export function SettingsPanel() {
             settings.reviewEnabled && supportsReview(mode)
               ? { ratio: settings.reviewRatio, history: useStore.getState().practiceHistory }
               : undefined,
+            pageSizes,
           );
       }
     },
@@ -146,6 +161,7 @@ export function SettingsPanel() {
         totalQuestions,
         settings.random,
         effectiveExcluded,
+        [rowsPerPage],
       );
       setGenerationError(questions.length === 0);
       setQuestions(questions);
@@ -154,6 +170,7 @@ export function SettingsPanel() {
     settings.grade,
     settings.mode,
     totalQuestions,
+    rowsPerPage,
     settings.random,
     effectiveExcluded,
     generationCounter,
@@ -205,6 +222,16 @@ export function SettingsPanel() {
           </button>
         )}
       </div>
+
+      {pageRepeats && (
+        <p role="status" className="text-sm" data-testid="page-repeat-notice">
+          {`出題できる問題が1枚分に足りないため、${pageRepeats.distinct}種類の問題を${
+            pageRepeats.minTimes === pageRepeats.maxTimes
+              ? pageRepeats.maxTimes
+              : `${pageRepeats.minTimes}〜${pageRepeats.maxTimes}`
+          }回ずつ出題しています（同じ問題は離して配置）。`}
+        </p>
+      )}
 
       {generationError && (
         <p role="alert" className="text-sm" style={{ color: 'var(--color-primary)' }}>
