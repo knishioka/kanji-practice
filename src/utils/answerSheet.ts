@@ -1,4 +1,5 @@
 import type { PrintMode, Question } from '../types';
+import { getHighlightedQuizStroke } from './kanjiVG';
 import { describeSentenceWriting } from './sentenceCloze';
 
 export interface AnswerRow {
@@ -93,11 +94,14 @@ function getAnswer(
     }
     case 'sentenceWriting':
       return describeSentenceWriting(question);
-    case 'strokeQuiz':
+    case 'strokeQuiz': {
+      const quiz = getHighlightedQuizStroke(question.strokeQuiz);
+      const total = `全部で${question.kanji.strokeCount}画`;
       return {
         prompt: question.kanji.char,
-        answer: `${question.strokeQuiz?.strokeNumber ?? '—'}画目・全部で${question.kanji.strokeCount}画`,
+        answer: quiz ? `${quiz.strokeNumber}画目・${total}` : total,
       };
+    }
     case 'confusable': {
       const confusable = question.confusableQuestion;
       return confusable

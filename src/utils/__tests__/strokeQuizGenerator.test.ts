@@ -1,4 +1,7 @@
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
+import { StrokeQuizQuestion } from '../../components/print/StrokeQuizQuestion';
 import { generateAnswerRows } from '../answerSheet';
 import { addStrokeQuiz, generateStrokeQuizQuestions, pickQuizStroke } from '../strokeQuizGenerator';
 
@@ -20,7 +23,7 @@ describe('pickQuizStroke', () => {
 });
 
 describe('generateStrokeQuizQuestions', () => {
-  it('どの問題にも総画数以内の問う画が付き、解答ページに画と総画数が出る', () => {
+  it('どの問題にも総画数以内の問う画が付く', () => {
     const questions = generateStrokeQuizQuestions(2, 8, false);
     expect(questions).toHaveLength(8);
     for (const question of questions) {
@@ -28,9 +31,37 @@ describe('generateStrokeQuizQuestions', () => {
       expect(stroke).toBeGreaterThanOrEqual(1);
       expect(stroke).toBeLessThanOrEqual(question.kanji.strokeCount);
     }
-    const rows = generateAnswerRows(questions, 'strokeQuiz', 8);
-    expect(rows[0].answer).toBe(
-      `${questions[0].strokeQuiz?.strokeNumber}画目・全部で${questions[0].kanji.strokeCount}画`,
+  });
+
+  it.each([
+    { strokes: undefined, highlighted: false },
+    { strokes: [], highlighted: false },
+    { strokes: ['M0 5H10'], highlighted: false },
+    { strokes: ['M0 5H10', 'M5 0V10'], highlighted: true },
+  ])('指定の画を描けるときだけ問題と解答に筆順を表示する ($strokes)', ({
+    strokes,
+    highlighted,
+  }) => {
+    const [base] = generateStrokeQuizQuestions(1, 1, false);
+    const question = {
+      ...base,
+      kanji: { ...base.kanji, char: '十', strokeCount: 2 },
+      strokeQuiz: { strokeNumber: 2, strokes },
+    };
+    const html = renderToStaticMarkup(
+      createElement(StrokeQuizQuestion, {
+        question,
+        questionNumber: 1,
+        cellSize: 15,
+      }),
+    );
+    expect(html.includes('太い線は')).toBe(highlighted);
+    expect(html.includes('何画目')).toBe(highlighted);
+    expect(html.includes('<svg')).toBe(highlighted);
+    expect(html).toContain('総画数');
+    if (!highlighted) expect(html).toContain('>十<');
+    expect(generateAnswerRows([question], 'strokeQuiz', 8)[0].answer).toBe(
+      highlighted ? '2画目・全部で2画' : '全部で2画',
     );
   });
 

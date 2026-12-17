@@ -7,7 +7,7 @@
  */
 
 import DOMPurify from 'dompurify';
-import type { PrintMode } from '../types';
+import type { PrintMode, Question } from '../types';
 
 const KANJIVG_BASE_URL = 'https://raw.githubusercontent.com/KanjiVG/kanjivg/master/kanji';
 
@@ -98,6 +98,12 @@ export const KANJIVG_LICENSE = {
   license: 'CC BY-SA 3.0',
   licenseUrl: 'https://creativecommons.org/licenses/by-sa/3.0/',
 };
+
+/** 問題と解答で、太く描ける画だけを筆順の出題対象にする。 */
+export function getHighlightedQuizStroke(quiz: Question['strokeQuiz']) {
+  if (!quiz?.strokes?.[quiz.strokeNumber - 1]) return null;
+  return { strokeNumber: quiz.strokeNumber, strokes: quiz.strokes };
+}
 
 /** KanjiVG の書き順データを使うモード（フッターに出典を表示する）。 */
 export function usesKanjiVG(mode: PrintMode | undefined): boolean {

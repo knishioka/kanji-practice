@@ -146,6 +146,7 @@ export interface Question {
   /** 筆順・画数クイズ: 太く示した画が何画目か（1始まり）と総画数を答える */
   strokeQuiz?: {
     strokeNumber: number;
+    strokes?: string[];
   };
   /** 誤字直し: まちがった字を1つ含む語を見せ、誤りの字と正しい字を書かせる */
   confusableQuestion?: {

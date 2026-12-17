@@ -21,9 +21,28 @@ import {
   getPageContentHeight,
   getQuestionHeight,
   getRowHeight,
+  getStrokeQuizLayout,
 } from '../layout';
 
 describe('layout utilities', () => {
+  it('筆順・画数クイズの文字と解答欄をマスに合わせ、間隔は固定する', () => {
+    expect(getStrokeQuizLayout(20, true)).toEqual({
+      labelSize: 6.4,
+      boxSize: 16,
+      fallbackSize: 14,
+      cellGap: 1,
+      groupGap: 6,
+    });
+    expect(getStrokeQuizLayout(10, false).groupGap).toBe(0);
+    expect(getStrokeQuizLayout(10, true)).toEqual({
+      labelSize: 3.2,
+      boxSize: 8,
+      fallbackSize: 7,
+      cellGap: 1,
+      groupGap: 6,
+    });
+  });
+
   describe('calculateRowsPerPage', () => {
     // 1枚目で問題を並べられる高さ: 267 - 見出し22 - フッター7 = 238mm（印刷レイアウトの実測値に余裕を足したもの）
     it.each<[PrintMode, number, number]>([
