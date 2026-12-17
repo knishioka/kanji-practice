@@ -1,4 +1,5 @@
 import { clsx } from 'clsx';
+import { ROW_LAYOUT } from '../constants/print';
 import type { GridStyle } from '../types';
 import type { FuriganaGroup } from '../utils/furigana';
 
@@ -90,7 +91,7 @@ export function WritingRow({
   showFurigana = false,
 }: GridRowProps) {
   return (
-    <div className="flex flex-wrap gap-0.5 items-end mb-1">
+    <div className="flex items-end mb-1" style={{ gap: `${ROW_LAYOUT.CELL_GAP_MM}mm` }}>
       {/* お手本 */}
       <WritingCell
         char={example}

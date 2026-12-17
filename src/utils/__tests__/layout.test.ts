@@ -1,11 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import { A4, CELL_SIZE, SENTENCE_LAYOUT, WRITING_MODE_SAFE_WIDTH_MM } from '../../constants/print';
+import {
+  A4,
+  CELL_SIZE,
+  ROW_LAYOUT,
+  SENTENCE_LAYOUT,
+  STROKE_ORDER_LAYOUT,
+  WRITING_MODE_SAFE_WIDTH_MM,
+} from '../../constants/print';
 import type { PrintMode } from '../../types';
 import {
   calculateColumnsPerRow,
   calculateMaxOkuriganaCells,
   calculateMaxPracticeColumns,
   calculateMaxSentencePracticeRows,
+  calculateModeMaxPracticeCount,
+  calculateModePracticeCount,
   calculateRecommendedPracticeColumns,
   calculateRowsPerPage,
   calculateSafePracticeCount,
@@ -409,5 +418,52 @@ describe('layout utilities', () => {
         }
       });
     });
+  });
+});
+
+describe('calculateModeMaxPracticeCount（1行の幅）', () => {
+  const { NUMBER_WIDTH_MM, GAP_MM, CELL_GAP_MM, WORD_WIDTH_RATIO, INDENT_MM } = ROW_LAYOUT;
+  const cells = (count: number, cellSize: number) =>
+    count * cellSize + Math.max(0, count - 1) * CELL_GAP_MM;
+  const rowWidth: Record<
+    'writing' | 'readingWriting' | 'strokeOrder',
+    (c: number, n: number) => number
+  > = {
+    writing: (c, n) => NUMBER_WIDTH_MM + GAP_MM + c * WORD_WIDTH_RATIO + GAP_MM + cells(n + 1, c),
+    readingWriting: (c, n) =>
+      INDENT_MM + NUMBER_WIDTH_MM + GAP_MM + c * WORD_WIDTH_RATIO + GAP_MM + cells(n + 1, c),
+    strokeOrder: (c, n) =>
+      NUMBER_WIDTH_MM +
+      GAP_MM +
+      c +
+      GAP_MM +
+      STROKE_ORDER_LAYOUT.INFO_WIDTH_MM +
+      GAP_MM +
+      cells(n, c),
+  };
+
+  for (const mode of ['writing', 'readingWriting', 'strokeOrder'] as const) {
+    it(`${mode}: どのマスサイズでも最大マス数の行が180mmに収まり、1マス増やすとはみ出す`, () => {
+      for (let cellSize = CELL_SIZE.MIN; cellSize <= CELL_SIZE.MAX; cellSize++) {
+        const max = calculateModeMaxPracticeCount(mode, cellSize);
+        expect(max).toBeGreaterThanOrEqual(1);
+        expect(rowWidth[mode](cellSize, max)).toBeLessThanOrEqual(A4.SAFE_CONTENT_WIDTH_MM);
+        expect(rowWidth[mode](cellSize, max + 1)).toBeGreaterThan(A4.SAFE_CONTENT_WIDTH_MM);
+      }
+    });
+  }
+
+  it('書き順は15mmで7マス、12mmで10マス、25mmで4マス', () => {
+    expect(calculateModeMaxPracticeCount('strokeOrder', 15)).toBe(7);
+    expect(calculateModeMaxPracticeCount('strokeOrder', 12)).toBe(10);
+    expect(calculateModeMaxPracticeCount('strokeOrder', 25)).toBe(4);
+  });
+
+  it('要求数が上限以下ならそのまま、超えたら上限に丸める', () => {
+    expect(calculateModePracticeCount('strokeOrder', 15, 5)).toBe(5);
+    expect(calculateModePracticeCount('strokeOrder', 15, 12)).toBe(7);
+    expect(calculateModePracticeCount('writing', 15, 20)).toBe(
+      calculateModeMaxPracticeCount('writing', 15),
+    );
   });
 });

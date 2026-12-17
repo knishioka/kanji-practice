@@ -5,8 +5,8 @@ import {
   calculateAnswerRowsPerPage,
   calculateColumnsPerRow,
   calculateMaxOkuriganaCells,
+  calculateModePracticeCount,
   calculateRowsPerPage,
-  calculateSafePracticeCount,
 } from '../utils/layout';
 import {
   AntonymQuestion,
@@ -70,9 +70,10 @@ export const PrintablePages = forwardRef<HTMLDivElement, Props>(function Printab
     [questions, settings.showAnswerSheet, settings.mode, settings.title, rowsPerPage],
   );
 
+  // 1行に収まる練習マス数（モードごとの固定部分の幅を差し引く）
   const safePracticeCount = useMemo(
-    () => calculateSafePracticeCount(settings.cellSize, settings.practiceColumns),
-    [settings.cellSize, settings.practiceColumns],
+    () => calculateModePracticeCount(settings.mode, settings.cellSize, settings.practiceColumns),
+    [settings.mode, settings.cellSize, settings.practiceColumns],
   );
 
   const safeColumnsPerRow = useMemo(
