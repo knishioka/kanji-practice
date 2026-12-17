@@ -63,10 +63,13 @@ for (const mode of answerModes) {
         .locator('tbody tr')
         .evaluateAll((rows) => rows.map((row) => Number(row.getAttribute('data-question-number')))),
     ).toEqual(Array.from({ length: questionCount }, (_, i) => i + 1));
-    const perPage = questionCount / 10;
+    // 1枚目は見出しが大きいぶん問題数が少ないので、各ページの実際の問題数から参照ページを求める
+    const perPage = await questions.evaluateAll((pages) =>
+      pages.map((sheet) => sheet.querySelectorAll('.avoid-break').length),
+    );
     const references = await answers.locator('tbody tr td:first-child').allTextContents();
     expect(references.map(Number)).toEqual(
-      Array.from({ length: questionCount }, (_, i) => Math.floor(i / perPage) + 1),
+      perPage.flatMap((count, pageIndex) => Array.from({ length: count }, () => pageIndex + 1)),
     );
 
     for (const media of ['screen', 'print'] as const) {

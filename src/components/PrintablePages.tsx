@@ -8,6 +8,7 @@ import {
   calculateModePracticeCount,
   calculateRowsPerPage,
 } from '../utils/layout';
+import { groupQuestionsByPage } from '../utils/pagePacking';
 import {
   AntonymQuestion,
   HomophoneQuestion,
@@ -57,7 +58,23 @@ export const PrintablePages = forwardRef<HTMLDivElement, Props>(function Printab
     [settings.cellSize, settings.mode, settings.sentencePracticeRows],
   );
 
-  const pages = useMemo(() => chunkArray(questions, rowsPerPage), [questions, rowsPerPage]);
+  // 生成時に高さで決めたページごとに分ける
+  const pages = useMemo(
+    () => groupQuestionsByPage(questions, rowsPerPage),
+    [questions, rowsPerPage],
+  );
+  // 各ページの最初の問題番号（0始まり）
+  const pageStarts = useMemo(
+    () =>
+      pages.reduce<number[]>(
+        (starts, _page, index) => [
+          ...starts,
+          index === 0 ? 0 : starts[index - 1] + pages[index - 1].length,
+        ],
+        [],
+      ),
+    [pages],
+  );
 
   const answerPages = useMemo(
     () =>
@@ -110,7 +127,7 @@ export const PrintablePages = forwardRef<HTMLDivElement, Props>(function Printab
   }
 
   const renderQuestion = (question: Question, index: number, pageIndex: number) => {
-    const questionNumber = pageIndex * rowsPerPage + index + 1;
+    const questionNumber = (pageStarts[pageIndex] ?? 0) + index + 1;
 
     switch (mode) {
       case 'sentence':

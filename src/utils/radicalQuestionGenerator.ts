@@ -8,7 +8,7 @@
 
 import { getKanjiByGradeFiltered } from '../data/kanji';
 import type { Grade, Question } from '../types';
-import { type PackUnit, packUnitsIntoPages } from './pagePacking';
+import { type PackLayout, type PackUnit, packQuestions } from './pagePacking';
 import { filterKanjiWithRadical, resolveRadical } from './radicalUtils';
 
 /**
@@ -24,7 +24,7 @@ export function generateRadicalQuestions(
   count: number,
   random: boolean,
   excludedChars: string[] = [],
-  pageSizes: readonly number[] = [count],
+  layout?: PackLayout<Question>,
 ): Question[] {
   const kanjiPool = getKanjiByGradeFiltered([grade], excludedChars);
   // 部首データを持つ漢字のみが出題対象
@@ -50,7 +50,7 @@ export function generateRadicalQuestions(
     ];
   });
 
-  return packUnitsIntoPages(units, { count, pageSizes, random });
+  return packQuestions(units, { count, random, layout });
 }
 
 /**

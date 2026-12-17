@@ -93,6 +93,8 @@ export interface PracticeHistoryEntry {
 export interface Question {
   kanji: Kanji;
   reading: string;
+  /** 何枚目のページに印刷するか（0始まり）。生成時に高さで詰めて決める。 */
+  page?: number;
   example?: { word: string; reading: string };
   sentence?: string;
   // 漢検対策用

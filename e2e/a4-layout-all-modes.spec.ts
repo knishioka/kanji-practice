@@ -264,25 +264,32 @@ test.describe('例文写経モード - 練習行数のA4収まり', () => {
     }
   });
 
-  test('cellSize=25 × 練習行数=3 でも A4 1ページに最低2問入る', async ({ page }) => {
+  test('cellSize=25 × 練習行数=3 でも印刷時にはみ出さない（折り返す例文は1枚1問）', async ({
+    page,
+  }) => {
     await page.locator(cellSizeSliderSelector).fill('25');
     await page.waitForTimeout(200);
     await page.locator(sentencePracticeRowsSlider).fill('3');
     await page.waitForTimeout(400);
 
-    const a4Page = page.locator('.a4-page').first();
-    const hasOverflow = await a4Page.evaluate(
-      (el) => el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight,
-    );
-    expect(hasOverflow).toBe(false);
-
-    // ページ番号フッターから「N問/ページ × 1枚 = 計N問」を読み取り、≥2 を期待
-    const totalText = await page.locator('text=/問\\/ページ/').first().textContent();
-    const match = totalText?.match(/(\d+)問\/ページ/);
-    if (match) {
-      const rowsPerPage = Number(match[1]);
-      expect(rowsPerPage).toBeGreaterThanOrEqual(2);
-    }
+    // 25mm は1行7マスなので、8字以上の例文は2行に折り返して1問約217mmになる。
+    // 1行の例文なら2問、折り返す例文なら1問を、紙面からはみ出さずに入れる。
+    await page.emulateMedia({ media: 'print' });
+    const sheet = await page
+      .locator('.a4-page')
+      .first()
+      .evaluate((el) => {
+        const bottom =
+          el.getBoundingClientRect().bottom - parseFloat(getComputedStyle(el).paddingBottom);
+        const footer = el.lastElementChild?.getBoundingClientRect();
+        return {
+          count: el.querySelector('.flex-grow')?.children.length ?? 0,
+          footerFits: (footer?.bottom ?? Number.POSITIVE_INFINITY) <= bottom + 1,
+        };
+      });
+    await page.emulateMedia({ media: 'screen' });
+    expect(sheet.count).toBeGreaterThanOrEqual(1);
+    expect(sheet.footerFits).toBe(true);
   });
 
   test('reading モードに切替えると練習行数スライダーは非表示', async ({ page }) => {

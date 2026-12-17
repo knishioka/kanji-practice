@@ -5,7 +5,7 @@
 
 import { getKanjiByGradeFiltered } from '../data/kanji';
 import type { Grade, Kanji, Question } from '../types';
-import { type PackUnit, packUnitsIntoPages } from './pagePacking';
+import { type PackLayout, type PackUnit, packQuestions } from './pagePacking';
 import { getSentencePlainText } from './sentenceRuby';
 
 /**
@@ -110,7 +110,7 @@ export function generateHomophoneQuestions(
   count: number,
   random: boolean,
   excludedChars: string[] = [],
-  pageSizes: readonly number[] = [count],
+  layout?: PackLayout<Question>,
 ): Question[] {
   const kanjiPool = getKanjiByGradeFiltered([grade], excludedChars);
   const groups = extractHomophoneGroups(buildHomophoneIndex(kanjiPool));
@@ -139,7 +139,7 @@ export function generateHomophoneQuestions(
     ];
   });
 
-  return packUnitsIntoPages(units, { count, pageSizes, random });
+  return packQuestions(units, { count, random, layout });
 }
 
 /**

@@ -111,7 +111,8 @@ export function generateAnswerRows(
     : 1;
   return questions.map((question, index) => ({
     questionNumber: index + 1,
-    questionPage: Math.floor(index / pageSize) + 1,
+    // 生成時に決めたページがあればそれを使う（高さで詰めるため、ページごとの問題数は一定でない）
+    questionPage: (question.page ?? Math.floor(index / pageSize)) + 1,
     ...getAnswer(question, mode),
   }));
 }

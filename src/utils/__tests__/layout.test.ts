@@ -7,7 +7,7 @@ import {
   STROKE_ORDER_LAYOUT,
   WRITING_MODE_SAFE_WIDTH_MM,
 } from '../../constants/print';
-import type { PrintMode } from '../../types';
+import type { PrintMode, Question } from '../../types';
 import {
   calculateColumnsPerRow,
   calculateMaxOkuriganaCells,
@@ -18,120 +18,59 @@ import {
   calculateRecommendedPracticeColumns,
   calculateRowsPerPage,
   calculateSafePracticeCount,
+  getPageContentHeight,
+  getQuestionHeight,
   getRowHeight,
 } from '../layout';
 
 describe('layout utilities', () => {
   describe('calculateRowsPerPage', () => {
-    it('should calculate rows for writing mode', () => {
-      // cellSize 15mm + 6mm margin = 21mm per row
-      // Available height: 267 - 25 - 10 = 232mm
-      // 232 / 21 = 11.04 → 11 rows
-      const rows = calculateRowsPerPage(15, 'writing');
-      expect(rows).toBe(11);
+    // 1枚目で問題を並べられる高さ: 267 - 見出し22 - フッター7 = 238mm（印刷レイアウトの実測値に余裕を足したもの）
+    it.each<[PrintMode, number, number]>([
+      // [モード, マスサイズ, 1枚目の問題数]  1問の高さ(mm)
+      ['writing', 15, 13], // 15 + 3.3 = 18.3 → 238 / 18.3 = 13.0
+      ['reading', 15, 13], // 15 + 2.2 = 17.2 → 13.8
+      ['radical', 15, 13],
+      ['okurigana', 15, 13],
+      ['antonym', 15, 13],
+      // 書き順はフッターに出典行が加わり 267 - 22 - 11 = 234mm
+      ['strokeOrder', 15, 12], // max(15, 15) + 3.3 = 18.3 → 12.8
+      ['strokeOrder', 12, 12], // 情報欄3行が最低15mm: 18.3（12 + 3.3 ではない）
+      ['strokeCount', 15, 9], // 15 × 1.37 + 3.3 = 23.85 → 9.98
+      ['readingWriting', 15, 7], // 15 × 2 + 3.8 = 33.8 → 7.04
+      ['homophone', 12, 5], // 12 × (1.5 + 0.8 × 3) = 46.8 → 5.08
+      ['homophone', 15, 4], // 58.5 → 4.07
+      ['homophone', 20, 3], // 78 → 3.05
+    ])('%sモード %imm は1枚目に%i問', (mode, cellSize, expected) => {
+      expect(calculateRowsPerPage(cellSize, mode)).toBe(expected);
     });
 
-    it('should calculate rows for reading mode', () => {
-      const rows = calculateRowsPerPage(15, 'reading');
-      expect(rows).toBe(11);
+    it('2枚目以降は見出しが小さい（9mm）ぶん多く入る', () => {
+      // 267 - 9 - 7 = 251mm → 書き練習 15mm は 251 / 18.3 = 13.7 → 13問、12mm は 251 / 15.3 = 16.4 → 16問
+      expect(calculateRowsPerPage(12, 'writing')).toBe(15);
+      expect(calculateRowsPerPage(12, 'writing', undefined, 1)).toBe(16);
+    });
+
+    it('タイトルが2行に折り返すと1枚目の問題を並べられる高さが減る', () => {
+      expect(calculateRowsPerPage(15, 'writing', { titleLines: 2 })).toBe(12);
     });
 
     it('should calculate fewer rows for sentence mode', () => {
-      // cellSize 15mm * 2.3 + 8mm = 42.5mm per row (ふりがなパディング含む)
-      // 232 / 42.5 = 5.45 → 5 rows
-      // optionsを省略すると現状互換 (N=1) で計算される
-      const rows = calculateRowsPerPage(15, 'sentence');
-      expect(rows).toBe(5);
+      // cellSize 15mm × 2.3 + 9.6mm = 44.1mm per row（ふりがなパディング含む）
+      // 238 / 44.1 = 5.39 → 5 rows（options を省略すると N=1 で計算される）
+      expect(calculateRowsPerPage(15, 'sentence')).toBe(5);
     });
 
-    it('sentenceモードで practiceRows=2 のとき1問の高さが57.5mmになり4問/ページ', () => {
-      // cellSize 15 * (1.3 + 2) + 8 = 57.5mm
-      // 232 / 57.5 = 4.03 → 4 rows
-      const rows = calculateRowsPerPage(15, 'sentence', {
-        sentencePracticeRows: 2,
-      });
-      expect(rows).toBe(4);
-    });
-
-    it('sentenceモードで practiceRows=3 のとき1問の高さが72.5mmになり3問/ページ', () => {
-      // cellSize 15 * (1.3 + 3) + 8 = 72.5mm
-      // 232 / 72.5 = 3.2 → 3 rows
-      const rows = calculateRowsPerPage(15, 'sentence', {
-        sentencePracticeRows: 3,
-      });
-      expect(rows).toBe(3);
-    });
-
-    it('sentenceモード cellSize=12 × practiceRows=3 で3問/ページ', () => {
-      // cellSize 12 * 4.3 + 8 = 59.6mm
-      // 232 / 59.6 = 3.89 → 3 rows
-      const rows = calculateRowsPerPage(12, 'sentence', {
-        sentencePracticeRows: 3,
-      });
-      expect(rows).toBe(3);
-    });
-
-    it('sentenceモード cellSize=25 × practiceRows=3 で2問/ページ', () => {
-      // cellSize 25 * 4.3 + 8 = 115.5mm
-      // 232 / 115.5 = 2.0 → 2 rows
-      const rows = calculateRowsPerPage(25, 'sentence', {
-        sentencePracticeRows: 3,
-      });
-      expect(rows).toBe(2);
-    });
-
-    it('should calculate rows for strokeCount mode', () => {
-      const rows = calculateRowsPerPage(15, 'strokeCount');
-      expect(rows).toBe(11);
-    });
-
-    it('should calculate rows for homophone mode', () => {
-      // cellSize 15mm * 2.6 = 39mm per row
-      // 232 / 39 = 5.94 → 5 rows
-      const rows = calculateRowsPerPage(15, 'homophone');
-      expect(rows).toBe(5);
-    });
-
-    it('should calculate more rows for smaller cells in homophone mode', () => {
-      // cellSize 12mm * 2.6 = 31.2mm per row
-      // 232 / 31.2 = 7.43 → 7 rows
-      const rows = calculateRowsPerPage(12, 'homophone');
-      expect(rows).toBe(7);
-    });
-
-    it('should calculate fewer rows for larger cells in homophone mode', () => {
-      // cellSize 20mm * 2.4 = 48mm per row
-      // 232 / 48 = 4.83 → 4 rows
-      const rows = calculateRowsPerPage(20, 'homophone');
-      expect(rows).toBe(4);
-    });
-
-    it('should calculate rows for radical mode', () => {
-      // cellSize 15mm + 6mm margin = 21mm per row
-      // 232 / 21 = 11.04 → 11 rows
-      const rows = calculateRowsPerPage(15, 'radical');
-      expect(rows).toBe(11);
-    });
-
-    it('should calculate rows for okurigana mode', () => {
-      // cellSize 15mm + 6mm margin = 21mm per row
-      // 232 / 21 = 11.04 → 11 rows
-      const rows = calculateRowsPerPage(15, 'okurigana');
-      expect(rows).toBe(11);
-    });
-
-    it('should calculate rows for antonym mode', () => {
-      // cellSize 15mm + 6mm margin = 21mm per row
-      // 232 / 21 = 11.04 → 11 rows
-      const rows = calculateRowsPerPage(15, 'antonym');
-      expect(rows).toBe(11);
-    });
-
-    it('should calculate rows for readingWriting mode', () => {
-      // cellSize 15mm * 2 + 6mm = 36mm per row
-      // 232 / 36 = 6.44 → 6 rows
-      const rows = calculateRowsPerPage(15, 'readingWriting');
-      expect(rows).toBe(6);
+    it.each<[number, number, number]>([
+      // [マスサイズ, 練習行数, 問題数]  15 × (1.3 + N) + 9.6
+      [15, 2, 4], // 59.1mm → 4.03
+      [15, 3, 3], // 74.1mm → 3.2
+      [12, 3, 3], // 61.2mm → 3.89
+      [25, 3, 2], // 117.1mm → 2.03
+    ])('sentenceモード cellSize=%i × practiceRows=%i で%i問/ページ', (cellSize, rows, expected) => {
+      expect(calculateRowsPerPage(cellSize, 'sentence', { sentencePracticeRows: rows })).toBe(
+        expected,
+      );
     });
 
     it('should return at least 1 row even for large cell sizes', () => {
@@ -205,21 +144,28 @@ describe('layout utilities', () => {
   });
 
   describe('getRowHeight (sentence + practiceRows)', () => {
-    it('optionsを省略した場合は現状互換 (N=1)', () => {
-      // cellSize 15 * 2.3 + 8 = 42.5mm
-      expect(getRowHeight(15, 'sentence')).toBeCloseTo(42.5);
+    it('optionsを省略した場合は N=1', () => {
+      // cellSize 15 × 2.3 + 9.6 = 44.1mm
+      expect(getRowHeight(15, 'sentence')).toBeCloseTo(44.1);
     });
 
-    it('practiceRows=1 で 42.5mm (cellSize=15)', () => {
-      expect(getRowHeight(15, 'sentence', { sentencePracticeRows: 1 })).toBeCloseTo(42.5);
+    it('practiceRows=1 で 44.1mm (cellSize=15)', () => {
+      expect(getRowHeight(15, 'sentence', { sentencePracticeRows: 1 })).toBeCloseTo(44.1);
     });
 
-    it('practiceRows=2 で 57.5mm (cellSize=15)', () => {
-      expect(getRowHeight(15, 'sentence', { sentencePracticeRows: 2 })).toBeCloseTo(57.5);
+    it('practiceRows=2 で 59.1mm (cellSize=15)', () => {
+      expect(getRowHeight(15, 'sentence', { sentencePracticeRows: 2 })).toBeCloseTo(59.1);
     });
 
-    it('practiceRows=3 で 72.5mm (cellSize=15)', () => {
-      expect(getRowHeight(15, 'sentence', { sentencePracticeRows: 3 })).toBeCloseTo(72.5);
+    it('practiceRows=3 で 74.1mm (cellSize=15)', () => {
+      expect(getRowHeight(15, 'sentence', { sentencePracticeRows: 3 })).toBeCloseTo(74.1);
+    });
+
+    it('文が2行に折り返すと、お手本行と練習行が2倍になる (実測 25mm × N=2: 167mm)', () => {
+      const question = { sentence: 'あいうえおかきくけこ。' } as Question; // 11字 > 25mm の1行7マス
+      expect(getQuestionHeight(question, 'sentence', 25, { sentencePracticeRows: 2 })).toBeCloseTo(
+        25 * (0.3 + 2 * 3) + 9.6,
+      );
     });
   });
 
@@ -249,7 +195,7 @@ describe('layout utilities', () => {
   });
 
   describe('sentenceモード A4 fitting × practiceRows', () => {
-    const availableHeight = A4.SAFE_CONTENT_HEIGHT_MM - A4.HEADER_HEIGHT_MM - A4.FOOTER_HEIGHT_MM;
+    const availableHeight = getPageContentHeight(0);
     const cellSizes = [CELL_SIZE.MIN, CELL_SIZE.DEFAULT, 18, 20, 22, CELL_SIZE.MAX];
     const practiceRowsRange = [1, 2, 3];
 
@@ -333,7 +279,7 @@ describe('layout utilities', () => {
     const cellSizes = [CELL_SIZE.MIN, CELL_SIZE.DEFAULT, CELL_SIZE.MAX]; // 12, 15, 25
 
     describe('高さ方向 - 全モードがA4に収まる', () => {
-      const availableHeight = A4.SAFE_CONTENT_HEIGHT_MM - A4.HEADER_HEIGHT_MM - A4.FOOTER_HEIGHT_MM;
+      const availableHeight = getPageContentHeight(0);
 
       for (const mode of allModes) {
         for (const cellSize of cellSizes) {

@@ -4,9 +4,23 @@ import { supportsAnswerSheet } from '../../utils/answerSheet';
 import { supportsReview } from '../../utils/reviewKanji';
 import { gridStyles, modeSettings } from './config';
 
+/** 「1枚目 13問・2枚目以降 13問」のように各ページの問題数を説明する。 */
+function describePageQuestionCounts(counts: number[]): string {
+  if (counts.length === 0) return '0問';
+  const [first, ...rest] = counts;
+  if (rest.every((count) => count === first)) return `${first}問/ページ × ${counts.length}枚`;
+  const restCounts = [...new Set(rest)];
+  const restText =
+    restCounts.length === 1
+      ? `${restCounts[0]}問`
+      : `${Math.min(...restCounts)}〜${Math.max(...restCounts)}問`;
+  return `1枚目 ${first}問・2枚目以降 ${restText}（${counts.length}枚）`;
+}
+
 interface Props {
   settings: Settings;
-  rowsPerPage: number;
+  /** 生成した各ページの問題数 */
+  pageQuestionCounts: number[];
   totalQuestions: number;
   maxPracticeColumns: number;
   maxSentencePracticeRows: number;
@@ -15,7 +29,7 @@ interface Props {
 
 export function PrintOptions({
   settings,
-  rowsPerPage,
+  pageQuestionCounts,
   totalQuestions,
   maxPracticeColumns,
   maxSentencePracticeRows,
@@ -61,7 +75,7 @@ export function PrintOptions({
             </div>
           </div>
           <div className="text-xs mt-2 text-center" style={{ color: 'var(--color-text-muted)' }}>
-            {rowsPerPage}問/ページ × {settings.pageCount}枚 = 計<strong>{totalQuestions}問</strong>
+            {describePageQuestionCounts(pageQuestionCounts)} = 計<strong>{totalQuestions}問</strong>
           </div>
         </div>
       )}

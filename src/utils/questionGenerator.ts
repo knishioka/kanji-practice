@@ -6,7 +6,7 @@
 import { MINI_TEST_QUESTION_COUNT, MINI_TEST_TOTAL_POINTS } from '../constants/miniTest';
 import { allKanji, getKanjiByGradeFiltered } from '../data/kanji';
 import type { Grade, Kanji, PracticeHistoryEntry, Question, ReviewRatio } from '../types';
-import { type PackUnit, packUnitsIntoPages } from './pagePacking';
+import { type PackLayout, type PackUnit, packQuestions } from './pagePacking';
 import { selectReviewKanji } from './reviewKanji';
 import { getSentencePlainText, isKanjiChar } from './sentenceRuby';
 
@@ -276,7 +276,7 @@ function candidatesToQuestions(candidates: QuestionCandidate[]): Question[] {
  * @param excludedChars - 除外する漢字の配列
  * @param focusChars - 重点漢字（指定時はこれだけを出題）
  * @param review - 復習枠（履歴から選んだ漢字を先頭に混ぜる）
- * @param pageSizes - ページごとの問題数（省略時は全体を1ページとみなす）
+ * @param layout - ページの数と大きさ（省略時は count 問を1ページとみなす）
  * @returns 生成された問題配列
  */
 export function generateQuestions(
@@ -290,14 +290,15 @@ export function generateQuestions(
     history: readonly PracticeHistoryEntry[];
     rng?: () => number;
   },
-  pageSizes: readonly number[] = [count],
+  layout?: PackLayout<Question>,
 ): Question[] {
   const kanjiPool = getKanjiByGradeFiltered(
     [grade],
     getEffectiveExcludedChars(grade, excludedChars, focusChars),
   );
 
-  if (kanjiPool.length === 0 || count <= 0) {
+  // layout があればページの大きさで問題数が決まる
+  if (kanjiPool.length === 0 || (!layout && count <= 0)) {
     return [];
   }
 
@@ -314,18 +315,16 @@ export function generateQuestions(
       )
     : [];
 
-  const units: PackUnit<QuestionCandidate>[] = kanjiPool.map((kanji) => {
+  const units: PackUnit<Question>[] = kanjiPool.map((kanji) => {
     const candidates = questionPool.filter((candidate) => candidate.kanji.char === kanji.char);
     return {
       id: kanji.char,
       keys: [kanji.char],
-      variants: random ? shuffleArray(candidates) : candidates,
+      variants: candidatesToQuestions(random ? shuffleArray(candidates) : candidates),
     };
   });
 
-  return candidatesToQuestions(
-    packUnitsIntoPages(units, { count, pageSizes, random, priorityIds: reviewChars }),
-  );
+  return packQuestions(units, { count, random, layout, priorityIds: reviewChars });
 }
 
 function writingPromptKey(kanji: Kanji, example: QuestionCandidate['example']): string {
