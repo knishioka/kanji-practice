@@ -19,6 +19,7 @@ export function supportsAnswerSheet(mode: PrintMode): boolean {
     case 'antonym':
     case 'sentenceWriting':
     case 'confusable':
+    case 'strokeQuiz':
     case 'miniTest':
       return true;
     case 'writing':
@@ -92,6 +93,11 @@ function getAnswer(
     }
     case 'sentenceWriting':
       return describeSentenceWriting(question);
+    case 'strokeQuiz':
+      return {
+        prompt: question.kanji.char,
+        answer: `${question.strokeQuiz?.strokeNumber ?? '—'}画目・全部で${question.kanji.strokeCount}画`,
+      };
     case 'confusable': {
       const confusable = question.confusableQuestion;
       return confusable

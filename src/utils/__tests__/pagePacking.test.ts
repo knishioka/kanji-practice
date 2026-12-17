@@ -17,6 +17,7 @@ import {
 import { generateQuestions } from '../questionGenerator';
 import { generateRadicalQuestions } from '../radicalQuestionGenerator';
 import { isKanjiChar } from '../sentenceRuby';
+import { generateStrokeQuizQuestions } from '../strokeQuizGenerator';
 
 function seededRng(seed: number) {
   let state = seed;
@@ -226,6 +227,7 @@ describe('全モードの生成結果（ページ単位）', () => {
     ['homophone', (g, l) => generateHomophoneQuestions(g, 0, true, [], l)],
     ['antonym', (g, l) => generateAntonymQuestions(g, 0, true, [], 'mixed', l)],
     ['confusable', (g, l) => generateConfusableQuestions(g, 0, true, [], l)],
+    ['strokeQuiz', (g, l) => generateStrokeQuizQuestions(g, 0, true, [], [], undefined, l)],
   ];
 
   for (const [mode, generate] of generators) {

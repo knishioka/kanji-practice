@@ -270,6 +270,7 @@ describe('layout utilities', () => {
       strokeSteps: true,
       sentenceWriting: true,
       confusable: true,
+      strokeQuiz: true,
       sentence: true,
       homophone: true,
       radical: true,

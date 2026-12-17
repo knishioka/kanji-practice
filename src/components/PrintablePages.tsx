@@ -27,6 +27,7 @@ import { AnswerSheet } from './print/AnswerSheet';
 import { ConfusableQuestion } from './print/ConfusableQuestion';
 import { MiniTestPage } from './print/MiniTestPage';
 import { SentenceWritingQuestion } from './print/SentenceWritingQuestion';
+import { StrokeQuizQuestion } from './print/StrokeQuizQuestion';
 import { StrokeStepsQuestion } from './print/StrokeStepsQuestion';
 
 interface Props {
@@ -248,6 +249,15 @@ export const PrintablePages = forwardRef<HTMLDivElement, Props>(function Printab
       case 'confusable':
         return (
           <ConfusableQuestion
+            key={index}
+            question={question}
+            questionNumber={questionNumber}
+            cellSize={settings.cellSize}
+          />
+        );
+      case 'strokeQuiz':
+        return (
+          <StrokeQuizQuestion
             key={index}
             question={question}
             questionNumber={questionNumber}

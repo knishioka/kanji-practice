@@ -142,3 +142,11 @@ export const CONFUSABLE_LAYOUT = {
   ARROW_RATIO: 0.45,
   RUBY_GAP_RATIO: 0.05, // よみと語の間
 } as const;
+
+// 筆順・画数クイズ: 字を薄く、問う1画だけを黒の太線で示す → 「□画目」「総画数 □画」
+export const STROKE_QUIZ_LAYOUT = {
+  LABEL_RATIO: 0.32, // 「なん画目？」などの文字の大きさ（マスサイズ比）
+  ANSWER_BOX_RATIO: 0.8, // 数字を書く□
+  GROUP_GAP_MM: 6, // 「□画目」と「総画数 □画」の間
+  FALLBACK_CHAR_RATIO: 0.7, // 書き順データがないときに出す字の大きさ
+} as const;

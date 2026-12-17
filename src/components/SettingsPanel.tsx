@@ -42,6 +42,7 @@ import {
 } from '../utils/radicalQuestionGenerator';
 import { supportsReview } from '../utils/reviewKanji';
 import { getDueReviewItems, toDateKey } from '../utils/spacedReview';
+import { generateStrokeQuizQuestions } from '../utils/strokeQuizGenerator';
 import { ExcludeKanjiModal } from './modals/ExcludeKanjiModal';
 import {
   GradeSelector,
@@ -186,9 +187,10 @@ export function SettingsPanel() {
         case 'confusable':
           if (!canGenerateConfusableQuestions(grade, excluded)) return [];
           return generateConfusableQuestions(grade, count, random, excluded, layout);
-        default:
+        default: {
           if (!canGenerateQuestions(grade, excluded)) return [];
-          return generateQuestions(
+          const generate = mode === 'strokeQuiz' ? generateStrokeQuizQuestions : generateQuestions;
+          return generate(
             grade,
             count,
             random,
@@ -205,6 +207,7 @@ export function SettingsPanel() {
             layout,
             mode,
           );
+        }
       }
     },
     [settings.reviewEnabled, settings.reviewRatio, dueReviewChars],

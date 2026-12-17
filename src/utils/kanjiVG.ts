@@ -101,7 +101,7 @@ export const KANJIVG_LICENSE = {
 
 /** KanjiVG の書き順データを使うモード（フッターに出典を表示する）。 */
 export function usesKanjiVG(mode: PrintMode | undefined): boolean {
-  return mode === 'strokeOrder' || mode === 'strokeSteps';
+  return mode === 'strokeOrder' || mode === 'strokeSteps' || mode === 'strokeQuiz';
 }
 
 const PATH_TAG_PATTERN = /<path\b[^>]*>/g;
