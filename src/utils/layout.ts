@@ -16,6 +16,7 @@ import {
   SENTENCE_LAYOUT,
   SENTENCE_WRITING_LAYOUT,
   STROKE_ORDER_LAYOUT,
+  STROKE_QUIZ_LAYOUT,
   STROKE_STEPS_LAYOUT,
   WRITING_MODE_SAFE_WIDTH_MM,
 } from '../constants/print';
@@ -61,6 +62,17 @@ export function getHomophoneOptionLineCount(contextLength: number, cellSize: num
     Math.floor((A4.SAFE_CONTENT_WIDTH_MM - cellSize * INDENT_RATIO) / (cellSize * FONT_RATIO)),
   );
   return Math.max(1, Math.ceil((contextLength + BLANK_CHARS) / charsPerLine));
+}
+
+/** 筆順・画数クイズの表示寸法（mm）。 */
+export function getStrokeQuizLayout(cellSize: number, hasHighlight: boolean) {
+  return {
+    labelSize: cellSize * STROKE_QUIZ_LAYOUT.LABEL_RATIO,
+    boxSize: cellSize * STROKE_QUIZ_LAYOUT.ANSWER_BOX_RATIO,
+    fallbackSize: cellSize * STROKE_QUIZ_LAYOUT.FALLBACK_CHAR_RATIO,
+    cellGap: ROW_LAYOUT.CELL_GAP_MM * 2,
+    groupGap: hasHighlight ? STROKE_QUIZ_LAYOUT.GROUP_GAP_MM : 0,
+  };
 }
 
 /** 書き順ステップの図1つの大きさ(mm)。 */
@@ -150,6 +162,7 @@ export function getRowHeight(cellSize: number, mode: PrintMode, options?: Layout
     case 'okurigana':
     case 'antonym':
     case 'confusable':
+    case 'strokeQuiz':
       return cellSize * QUESTION_HEIGHT.singleRow.RATIO + QUESTION_HEIGHT.singleRow.EXTRA_MM;
     default: {
       const _exhaustive: never = mode;

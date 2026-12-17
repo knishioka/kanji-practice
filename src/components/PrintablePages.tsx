@@ -1,6 +1,7 @@
-import { forwardRef, useMemo } from 'react';
+import { forwardRef, useEffect, useMemo, useState } from 'react';
 import type { Question, Settings } from '../types';
 import { generateAnswerRows } from '../utils/answerSheet';
+import { extractKanjiVGStrokes, fetchKanjiVGSvg } from '../utils/kanjiVG';
 import {
   calculateAnswerRowsPerPage,
   calculateColumnsPerRow,
@@ -27,6 +28,7 @@ import { AnswerSheet } from './print/AnswerSheet';
 import { ConfusableQuestion } from './print/ConfusableQuestion';
 import { MiniTestPage } from './print/MiniTestPage';
 import { SentenceWritingQuestion } from './print/SentenceWritingQuestion';
+import { StrokeQuizQuestion } from './print/StrokeQuizQuestion';
 import { StrokeStepsQuestion } from './print/StrokeStepsQuestion';
 
 interface Props {
@@ -43,10 +45,42 @@ function chunkArray<T>(array: T[], size: number): T[][] {
   return chunks;
 }
 
+function useStrokeQuizQuestions(source: Question[], enabled: boolean) {
+  const [paths, setPaths] = useState(new Map<string, string[]>());
+
+  useEffect(() => {
+    if (!enabled) return;
+    let active = true;
+    const chars = new Set(source.map((question) => question.kanji.char));
+    for (const char of chars) {
+      fetchKanjiVGSvg(char).then((svg) => {
+        if (!active || !svg) return;
+        const strokes = extractKanjiVGStrokes(svg);
+        setPaths((previous) => new Map(previous).set(char, strokes));
+      });
+    }
+    return () => {
+      active = false;
+    };
+  }, [source, enabled]);
+
+  return useMemo(() => {
+    if (!enabled) return source;
+    return source.map((question) => ({
+      ...question,
+      strokeQuiz: question.strokeQuiz && {
+        ...question.strokeQuiz,
+        strokes: paths.get(question.kanji.char),
+      },
+    }));
+  }, [source, enabled, paths]);
+}
+
 export const PrintablePages = forwardRef<HTMLDivElement, Props>(function PrintablePages(
-  { questions, settings },
+  { questions: source, settings },
   ref,
 ) {
+  const questions = useStrokeQuizQuestions(source, settings.mode === 'strokeQuiz');
   const today = new Date().toLocaleDateString('ja-JP', {
     year: 'numeric',
     month: 'long',
@@ -248,6 +282,15 @@ export const PrintablePages = forwardRef<HTMLDivElement, Props>(function Printab
       case 'confusable':
         return (
           <ConfusableQuestion
+            key={index}
+            question={question}
+            questionNumber={questionNumber}
+            cellSize={settings.cellSize}
+          />
+        );
+      case 'strokeQuiz':
+        return (
+          <StrokeQuizQuestion
             key={index}
             question={question}
             questionNumber={questionNumber}

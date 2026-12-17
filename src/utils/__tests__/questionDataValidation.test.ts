@@ -41,6 +41,7 @@ const modeCheck: Record<PrintMode, true> = {
   strokeSteps: true,
   sentenceWriting: true,
   confusable: true,
+  strokeQuiz: true,
   sentence: true,
   homophone: true,
   radical: true,

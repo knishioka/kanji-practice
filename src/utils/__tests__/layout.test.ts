@@ -22,9 +22,28 @@ import {
   getPageContentHeight,
   getQuestionHeight,
   getRowHeight,
+  getStrokeQuizLayout,
 } from '../layout';
 
 describe('layout utilities', () => {
+  it('筆順・画数クイズの文字と解答欄をマスに合わせ、間隔は固定する', () => {
+    expect(getStrokeQuizLayout(20, true)).toEqual({
+      labelSize: 6.4,
+      boxSize: 16,
+      fallbackSize: 14,
+      cellGap: 1,
+      groupGap: 6,
+    });
+    expect(getStrokeQuizLayout(10, false).groupGap).toBe(0);
+    expect(getStrokeQuizLayout(10, true)).toEqual({
+      labelSize: 3.2,
+      boxSize: 8,
+      fallbackSize: 7,
+      cellGap: 1,
+      groupGap: 6,
+    });
+  });
+
   it('誤字直しの語欄はマスサイズに応じて6文字分の幅を確保する', () => {
     expect(getConfusableWordColumnWidth(15)).toBeCloseTo(54);
     expect(getConfusableWordColumnWidth(25)).toBeCloseTo(90);
@@ -276,6 +295,7 @@ describe('layout utilities', () => {
       strokeSteps: true,
       sentenceWriting: true,
       confusable: true,
+      strokeQuiz: true,
       sentence: true,
       homophone: true,
       radical: true,

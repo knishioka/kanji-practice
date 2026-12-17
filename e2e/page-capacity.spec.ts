@@ -10,6 +10,7 @@ const modes: PrintMode[] = [
   'strokeSteps',
   'sentenceWriting',
   'confusable',
+  'strokeQuiz',
   'sentence',
   'homophone',
   'radical',
@@ -37,7 +38,7 @@ for (const mode of modes) {
     for (const cellSize of ['12', '15', '20', '25']) {
       await page.locator('input[type="range"][min="12"][max="25"]').fill(cellSize);
       await expect(page.locator('.a4-page')).toHaveCount(2);
-      if (mode === 'strokeOrder' || mode === 'strokeSteps') {
+      if (mode === 'strokeOrder' || mode === 'strokeSteps' || mode === 'strokeQuiz') {
         await expect(page.locator('.a4-page svg').first()).toBeVisible();
       }
       await page.emulateMedia({ media: 'print' });
