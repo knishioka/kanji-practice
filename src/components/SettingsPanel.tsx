@@ -10,8 +10,8 @@ import {
   generateHomophoneQuestions,
 } from '../utils/homophoneQuestionGenerator';
 import {
-  calculateMaxPracticeColumns,
   calculateMaxSentencePracticeRows,
+  calculateModeMaxPracticeCount,
   calculateRowsPerPage,
 } from '../utils/layout';
 import {
@@ -98,8 +98,8 @@ export function SettingsPanel() {
 
   // 最大練習マス数
   const maxPracticeColumns = useMemo(
-    () => calculateMaxPracticeColumns(settings.cellSize),
-    [settings.cellSize],
+    () => calculateModeMaxPracticeCount(settings.mode, settings.cellSize),
+    [settings.mode, settings.cellSize],
   );
 
   // 例文写経の最大練習行数（cellSizeに応じて動的）

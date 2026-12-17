@@ -62,3 +62,21 @@ export const SENTENCE_LAYOUT = {
   EDU_MAX_PRACTICE_ROWS: 3, // 教育的負荷上限（同一例文の連続書写疲労を抑制）
   MIN_QUESTIONS_PER_PAGE: 2, // A4 1ページに最低限収める問題数
 } as const;
+
+// 1行に「番号・語・お手本・練習マス」を横に並べるモード（書き取り・読み書き・書き順）の寸法 (mm)。
+// 練習マス数はこの値から計算するため、コンポーネント側も同じ値で描画する。
+export const ROW_LAYOUT = {
+  NUMBER_WIDTH_MM: 6, // 問題番号の幅
+  GAP_MM: 3, // 要素間のすき間
+  CELL_GAP_MM: 0.5, // 練習マス同士のすき間
+  WORD_WIDTH_RATIO: 2.5, // 書き取りの語の欄（マスサイズ比）
+  INDENT_MM: 5, // 読み書きモード2段目の字下げ
+} as const;
+
+// 書き順モードの情報欄（画数・音訓・例語）。幅と文字サイズを固定し、はみ出しを防ぐ。
+export const STROKE_ORDER_LAYOUT = {
+  INFO_WIDTH_MM: 28,
+  INFO_FONT_SIZE_MM: 3.2,
+  INFO_LINE_HEIGHT: 1.35,
+  TRACING_CELLS: 2, // 練習マスの先頭で薄い字をなぞるマス数
+} as const;

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { ROW_LAYOUT, STROKE_ORDER_LAYOUT } from '../../constants/print';
 import type { GridStyle, Question } from '../../types';
 import { fetchKanjiVGSvg } from '../../utils/kanjiVG';
 import { WritingCell } from '../WritingGrid';
@@ -66,10 +67,29 @@ export function StrokeOrderQuestion({
       })()
     : null;
 
+  const { kanji: data, example } = question;
+  const readings = [
+    data.readings.on[0] && `音 ${data.readings.on[0]}`,
+    data.readings.kun[0] && `訓 ${data.readings.kun[0]}`,
+  ]
+    .filter(Boolean)
+    .join('／');
+  const tracingCells = Math.min(STROKE_ORDER_LAYOUT.TRACING_CELLS, practiceCount);
+  const infoLine = 'block whitespace-nowrap overflow-hidden text-ellipsis';
+
   return (
-    <div className="flex items-center gap-3 mb-3 avoid-break">
+    <div
+      className="flex items-center mb-3 avoid-break"
+      style={{ gap: `${ROW_LAYOUT.GAP_MM}mm` }}
+      data-testid="stroke-order-row"
+    >
       {/* 問題番号 */}
-      <div className="w-6 text-sm text-gray-600 shrink-0">{questionNumber}.</div>
+      <div
+        className="text-sm text-gray-600 shrink-0"
+        style={{ width: `${ROW_LAYOUT.NUMBER_WIDTH_MM}mm` }}
+      >
+        {questionNumber}.
+      </div>
 
       {/* 書き順付き漢字（KanjiVG SVG） */}
       <div
@@ -103,37 +123,45 @@ export function StrokeOrderQuestion({
         )}
       </div>
 
-      {/* 画数・読み・例語 */}
+      {/* 画数・読み・例語（幅と文字サイズを固定し、長い読みは省略する） */}
       <div
-        className="shrink-0 flex flex-col justify-center text-gray-500"
-        style={{ fontSize: `${cellSize * 0.3}mm`, lineHeight: 1.4 }}
+        className="shrink-0 overflow-hidden text-gray-600"
+        style={{
+          width: `${STROKE_ORDER_LAYOUT.INFO_WIDTH_MM}mm`,
+          fontSize: `${STROKE_ORDER_LAYOUT.INFO_FONT_SIZE_MM}mm`,
+          lineHeight: STROKE_ORDER_LAYOUT.INFO_LINE_HEIGHT,
+        }}
       >
-        <div>
-          ({question.kanji.strokeCount}画)
-          {question.kanji.readings.on.length > 0 && (
-            <span className="ml-1">音:{question.kanji.readings.on[0]}</span>
-          )}
-          {question.kanji.readings.kun.length > 0 && (
-            <span className="ml-1">訓:{question.kanji.readings.kun[0]}</span>
-          )}
-        </div>
-        {question.example && (
-          <div>
-            例:
+        <span className={infoLine}>{data.strokeCount}画</span>
+        {readings && <span className={infoLine}>{readings}</span>}
+        {example && (
+          // 読みはルビにして、行の幅を例語の長さだけに抑える
+          <span className={infoLine} style={{ paddingTop: '1mm' }}>
+            例{' '}
             <ruby>
-              {question.example.word}
-              <rp>(</rp>
-              <rt style={{ fontSize: `${cellSize * 0.2}mm` }}>{question.example.reading}</rt>
-              <rp>)</rp>
+              {example.word}
+              {example.reading && example.reading !== example.word && (
+                <>
+                  <rp>(</rp>
+                  <rt style={{ fontSize: '0.6em' }}>{example.reading}</rt>
+                  <rp>)</rp>
+                </>
+              )}
             </ruby>
-          </div>
+          </span>
         )}
       </div>
 
-      {/* 練習マス */}
-      <div className="flex gap-0.5">
+      {/* 練習マス（先頭はなぞり書き用の薄い字） */}
+      <div className="flex shrink-0" style={{ gap: `${ROW_LAYOUT.CELL_GAP_MM}mm` }}>
         {Array.from({ length: practiceCount }).map((_, i) => (
-          <WritingCell key={i} size={cellSize} gridStyle={gridStyle} />
+          <WritingCell
+            key={i}
+            char={i < tracingCells ? kanji : undefined}
+            isExample={i < tracingCells}
+            size={cellSize}
+            gridStyle={gridStyle}
+          />
         ))}
       </div>
     </div>

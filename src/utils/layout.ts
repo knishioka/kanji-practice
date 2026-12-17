@@ -9,7 +9,9 @@ import {
   ANSWER_SHEET_LAYOUT,
   MINI_TEST_LAYOUT,
   PRACTICE_COLUMNS,
+  ROW_LAYOUT,
   SENTENCE_LAYOUT,
+  STROKE_ORDER_LAYOUT,
   WRITING_MODE_SAFE_WIDTH_MM,
 } from '../constants/print';
 import type { PrintMode } from '../types';
@@ -202,25 +204,55 @@ export function calculateMaxOkuriganaCells(cellSize: number): number {
   return Math.max(1, Math.floor(availableWidth / okuriganaSize));
 }
 
+/** 幅 availableWidth に、すき間をあけて並べられるマスの数。 */
+function fitCells(availableWidth: number, cellSize: number): number {
+  return Math.floor(
+    (availableWidth + ROW_LAYOUT.CELL_GAP_MM) / (cellSize + ROW_LAYOUT.CELL_GAP_MM),
+  );
+}
+
 /**
- * 書き取り問題での最適な練習マス数を計算
- * 単語欄の幅を考慮して、1行に収まる最大マス数を返す
+ * 練習マスを横に並べるモードで、1行に収まる練習マスの最大数。
+ * 番号・語の欄・お手本マス・情報欄など、行の固定部分の実際の幅を差し引いて計算する。
+ * @param mode - プリントモード（writing / readingWriting / strokeOrder）
  * @param cellSize - マスサイズ (mm)
- * @param requestedColumns - 要求されたマス数
- * @returns 最適な練習マス数
+ * @returns 練習マスの最大数（1以上）
  */
-export function calculateOptimalPracticeCount(cellSize: number, requestedColumns: number): number {
-  // レイアウト構成要素の幅 (mm)
-  const questionNumberWidth = 6; // 問題番号
-  const gap = 3; // 要素間のギャップ
-  const wordSectionWidth = cellSize * 2.5; // 単語欄（最大4文字程度）
+export function calculateModeMaxPracticeCount(mode: PrintMode, cellSize: number): number {
+  const width = A4.SAFE_CONTENT_WIDTH_MM;
+  const { NUMBER_WIDTH_MM, GAP_MM, WORD_WIDTH_RATIO, INDENT_MM } = ROW_LAYOUT;
+  const wordWidth = cellSize * WORD_WIDTH_RATIO;
+  switch (mode) {
+    case 'writing':
+      // 番号 + 語 + （お手本1マス + 練習マス）
+      return Math.max(1, fitCells(width - NUMBER_WIDTH_MM - wordWidth - GAP_MM * 2, cellSize) - 1);
+    case 'readingWriting':
+      // 2段目: 字下げ + 番号幅の空き + 語 + （お手本1マス + 練習マス）
+      return Math.max(
+        1,
+        fitCells(width - INDENT_MM - NUMBER_WIDTH_MM - wordWidth - GAP_MM * 2, cellSize) - 1,
+      );
+    case 'strokeOrder':
+      // 番号 + 書き順お手本 + 情報欄 + 練習マス
+      return Math.max(
+        1,
+        fitCells(
+          width - NUMBER_WIDTH_MM - cellSize - STROKE_ORDER_LAYOUT.INFO_WIDTH_MM - GAP_MM * 3,
+          cellSize,
+        ),
+      );
+    default:
+      return Math.max(1, calculateSafePracticeCount(cellSize, Number.POSITIVE_INFINITY));
+  }
+}
 
-  // 利用可能な幅を計算
-  const usedWidth = questionNumberWidth + gap + wordSectionWidth + gap;
-  const availableWidth = A4.SAFE_CONTENT_WIDTH_MM - usedWidth;
-
-  // 練習マス数を計算
-  const maxCells = Math.floor(availableWidth / cellSize);
-
-  return Math.max(PRACTICE_COLUMNS.MIN, Math.min(requestedColumns, maxCells));
+/**
+ * 要求された練習マス数を、モードごとに1行へ収まる数に丸める。
+ */
+export function calculateModePracticeCount(
+  mode: PrintMode,
+  cellSize: number,
+  requestedColumns: number,
+): number {
+  return Math.max(1, Math.min(requestedColumns, calculateModeMaxPracticeCount(mode, cellSize)));
 }

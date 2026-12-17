@@ -103,6 +103,40 @@ test.describe('全モードA4レイアウト確認', () => {
   });
 });
 
+test.describe('練習マスを最大にしても右端からはみ出さない', () => {
+  // 5年生は長い読み（例: 訓 こころよ.い）を含むため、情報欄の幅が固定されているかも確かめられる
+  for (const mode of ['writing', 'readingWriting', 'strokeOrder'] as const) {
+    test(`${modeDetails[mode].name}: マス12/15/25mm × 練習マス最大`, async ({ page }) => {
+      await page.goto('/');
+      await page.evaluate(() => localStorage.clear());
+      await page.reload();
+      await page.getByRole('button', { name: '5 5年生 (6級)', exact: true }).click();
+      await page.getByTestId(`mode-selector-${mode}`).click();
+      const cellSizeSlider = page.locator('input[type="range"][min="12"][max="25"]');
+      const practiceSlider = page.getByLabel('練習マス数');
+
+      for (const cellSize of ['12', '15', '25']) {
+        await cellSizeSlider.fill(cellSize);
+        const max = await practiceSlider.getAttribute('max');
+        await practiceSlider.fill(max ?? '3');
+        await expect(practiceSlider).toHaveValue(max ?? '3');
+
+        const overflow = await page.locator('.a4-page').evaluateAll((pages) =>
+          pages.flatMap((sheet) => {
+            const box = sheet.getBoundingClientRect();
+            const style = getComputedStyle(sheet);
+            const right = box.right - parseFloat(style.paddingRight);
+            return Array.from(sheet.querySelectorAll('*'))
+              .filter((el) => el.getBoundingClientRect().right > right + 1)
+              .map((el) => `${el.tagName}.${el.className}`.slice(0, 80));
+          }),
+        );
+        expect(overflow, `cellSize=${cellSize}mm`).toEqual([]);
+      }
+    });
+  }
+});
+
 test('漢検風ミニテストは全50問と配点付き解答がA4各1枚に収まる', async ({ page }, testInfo) => {
   await page.clock.setFixedTime(new Date('2026-01-01T12:00:00Z'));
   await page.goto('/');

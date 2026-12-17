@@ -1,5 +1,5 @@
+import { ROW_LAYOUT } from '../../constants/print';
 import type { GridStyle, Question } from '../../types';
-import { calculateOptimalPracticeCount } from '../../utils/layout';
 import { WritingRow } from '../WritingGrid';
 
 interface Props {
@@ -20,8 +20,6 @@ export function ReadingWritingQuestion({
   gridStyle,
   showHint,
 }: Props) {
-  const optimalPracticeCount = calculateOptimalPracticeCount(cellSize, practiceCount);
-
   return (
     <div className="mb-1.5 avoid-break">
       {/* 上段: 読み問題 */}
@@ -52,13 +50,16 @@ export function ReadingWritingQuestion({
       </div>
 
       {/* 下段: 書き問題 */}
-      <div className="flex items-center gap-3 ml-5">
-        <div className="w-5 shrink-0" />
+      <div
+        className="flex items-center"
+        style={{ gap: `${ROW_LAYOUT.GAP_MM}mm`, marginLeft: `${ROW_LAYOUT.INDENT_MM}mm` }}
+      >
+        <div className="shrink-0" style={{ width: `${ROW_LAYOUT.NUMBER_WIDTH_MM}mm` }} />
         <div
           className="font-textbook shrink-0"
           style={{
             fontSize: `${cellSize * 0.45}mm`,
-            width: `${cellSize * 2.5}mm`,
+            width: `${cellSize * ROW_LAYOUT.WORD_WIDTH_RATIO}mm`,
           }}
         >
           <ruby>
@@ -78,7 +79,7 @@ export function ReadingWritingQuestion({
         </div>
         <WritingRow
           example={showHint ? question.kanji.char : ''}
-          practiceCount={optimalPracticeCount}
+          practiceCount={practiceCount}
           size={cellSize}
           gridStyle={gridStyle}
         />

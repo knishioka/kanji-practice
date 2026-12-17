@@ -1,4 +1,4 @@
-import { CELL_SIZE, SENTENCE_LAYOUT } from '../../constants/print';
+import { CELL_SIZE, PRACTICE_COLUMNS, SENTENCE_LAYOUT } from '../../constants/print';
 import type { GridStyle, ReviewRatio, Settings } from '../../types';
 import { supportsAnswerSheet } from '../../utils/answerSheet';
 import { supportsReview } from '../../utils/reviewKanji';
@@ -21,6 +21,11 @@ export function PrintOptions({
   maxSentencePracticeRows,
   onSettingsChange,
 }: Props) {
+  const minPracticeColumns = Math.min(PRACTICE_COLUMNS.MIN, maxPracticeColumns);
+  const printedPracticeColumns = Math.max(
+    minPracticeColumns,
+    Math.min(settings.practiceColumns, maxPracticeColumns),
+  );
   const currentModeSettings = modeSettings[settings.mode];
   const answerSheetSupported = supportsAnswerSheet(settings.mode);
   const reviewSupported = supportsReview(settings.mode);
@@ -61,15 +66,15 @@ export function PrintOptions({
         </div>
       )}
 
-      {/* 練習マス数 - 書き練習のみ */}
+      {/* 練習マス数 - 書き練習のみ（表示は1行に収まる数＝実際に印刷される数） */}
       {currentModeSettings.practiceColumns && (
         <div>
-          <label className="section-title">練習マス数: {settings.practiceColumns}マス</label>
+          <label className="section-title">練習マス数: {printedPracticeColumns}マス</label>
           <input
             type="range"
-            min="3"
+            min={minPracticeColumns}
             max={maxPracticeColumns}
-            value={settings.practiceColumns}
+            value={printedPracticeColumns}
             onChange={(e) => onSettingsChange({ practiceColumns: Number(e.target.value) })}
             className="w-full h-2 rounded-lg cursor-pointer"
             style={{ background: 'var(--color-border)' }}
@@ -79,7 +84,7 @@ export function PrintOptions({
             className="flex justify-between text-xs mt-1"
             style={{ color: 'var(--color-text-muted)' }}
           >
-            <span>3マス</span>
+            <span>{minPracticeColumns}マス</span>
             <span>最大 {maxPracticeColumns}マス</span>
           </div>
         </div>
