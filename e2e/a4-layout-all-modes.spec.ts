@@ -10,6 +10,7 @@ const modeDetails: Record<PrintMode, { name: string; selector: string }> = {
   strokeCount: { name: '画数', selector: '画数' },
   strokeOrder: { name: '書き順', selector: '書き順' },
   strokeSteps: { name: '書き順ステップ', selector: '書き順ステップ' },
+  sentenceWriting: { name: '文の書き取り', selector: '文の書き取り' },
   sentence: { name: '例文写経', selector: '例文写経' },
   homophone: { name: '同音異字', selector: '同音異字' },
   radical: { name: '部首', selector: '部首' },

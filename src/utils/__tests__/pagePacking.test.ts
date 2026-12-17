@@ -208,6 +208,10 @@ describe('全モードの生成結果（ページ単位）', () => {
     ['strokeOrder', kanjiModes],
     ['strokeSteps', kanjiModes],
     ['readingWriting', kanjiModes],
+    [
+      'sentenceWriting',
+      (g, l) => generateQuestions(g, 0, true, [], [], undefined, l, 'sentenceWriting'),
+    ],
     ['radical', (g, l) => generateRadicalQuestions(g, 0, true, [], l)],
     ['okurigana', (g, l) => generateOkuriganaQuestions(g, 0, true, [], l)],
     ['homophone', (g, l) => generateHomophoneQuestions(g, 0, true, [], l)],

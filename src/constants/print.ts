@@ -100,6 +100,8 @@ export const QUESTION_HEIGHT = {
   readingWriting: { RATIO: 2, EXTRA_MM: 3.8 },
   // 書き順ステップ: ステップ図の行数 × (図 + すき間) + 段の間 + マス c + EXTRA_MM
   strokeSteps: { EXTRA_MM: 3.3 },
+  // 文の書き取り: 行数 × c × (ふりがなの段 + 空欄のマス) + 行間 + EXTRA_MM
+  sentenceWriting: { EXTRA_MM: 3.3 },
   // 例文写経: c × (ふりがな 0.3 + 行数 × (お手本1 + 練習N)) + EXTRA_MM
   sentence: { EXTRA_MM: 9.6 },
   // 同音異字: c × (見出し+余白 HEAD_RATIO + 選択肢の行数 × OPTION_RATIO)
@@ -119,4 +121,15 @@ export const STROKE_STEPS_LAYOUT = {
   LABEL_WIDTH_MM: 10, // 「12画」の欄
   ROW_GAP_MM: 1.5, // 1段目と2段目の間
   TRACING_CELLS: 2, // 2段目の先頭で薄い字をなぞるマス数
+} as const;
+
+// 文の書き取りモード: 文の中の「よみ」を漢字で書く（漢検の書き取り形式）
+// 各文字・語を「上にふりがな、下に本文」の列として並べ、列の幅から折り返しを計算する
+export const SENTENCE_WRITING_LAYOUT = {
+  TEXT_RATIO: 0.55, // 本文の文字の大きさ（マスサイズ比）
+  RUBY_RATIO: 0.3, // ふりがな・空欄の読みの文字の大きさ
+  RUBY_ROW_RATIO: 0.4, // ふりがなの段の高さ
+  BOX_RATIO: 0.9, // 空欄のマスの大きさ
+  BOX_GAP_MM: 0.5,
+  LINE_GAP_MM: 1.5, // 折り返した行の間
 } as const;

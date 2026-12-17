@@ -5,7 +5,14 @@
 
 import { MINI_TEST_QUESTION_COUNT, MINI_TEST_TOTAL_POINTS } from '../constants/miniTest';
 import { allKanji, getKanjiByGradeFiltered } from '../data/kanji';
-import type { Grade, Kanji, PracticeHistoryEntry, Question, ReviewRatio } from '../types';
+import type {
+  Grade,
+  Kanji,
+  PracticeHistoryEntry,
+  PrintMode,
+  Question,
+  ReviewRatio,
+} from '../types';
 import { type PackLayout, type PackUnit, packQuestions } from './pagePacking';
 import { selectReviewKanji } from './reviewKanji';
 import { getSentencePlainText, isKanjiChar } from './sentenceRuby';
@@ -278,6 +285,8 @@ function candidatesToQuestions(candidates: QuestionCandidate[]): Question[] {
  * @param focusChars - 重点漢字（指定時はこれだけを出題）
  * @param review - 復習枠（履歴から選んだ漢字を先頭に混ぜる）
  * @param layout - ページの数と大きさ（省略時は count 問を1ページとみなす）
+ * @param mode - 'sentenceWriting' では例文全体を紙面に出すため、例文中のどの漢字も
+ *   同じページのほかの問題の答えと重ならないようにする
  * @returns 生成された問題配列
  */
 export function generateQuestions(
@@ -294,6 +303,7 @@ export function generateQuestions(
     dueChars?: readonly string[];
   },
   layout?: PackLayout<Question>,
+  mode?: PrintMode,
 ): Question[] {
   const kanjiPool = getKanjiByGradeFiltered(
     [grade],
@@ -319,11 +329,21 @@ export function generateQuestions(
 
   const units: PackUnit<Question>[] = kanjiPool.map((kanji) => {
     const candidates = questionPool.filter((candidate) => candidate.kanji.char === kanji.char);
-    return {
-      id: kanji.char,
-      keys: [kanji.char],
-      variants: candidatesToQuestions(random ? shuffleArray(candidates) : candidates),
-    };
+    const variants = candidatesToQuestions(random ? shuffleArray(candidates) : candidates);
+    if (mode !== 'sentenceWriting') {
+      return { id: kanji.char, keys: [kanji.char], variants };
+    }
+    // 文の書き取り: 例文ごとに1問。例文に出る漢字はすべて、このページの答えと重ねない
+    const bySentence = [
+      ...new Map(variants.map((question) => [question.sentence, question])).values(),
+    ];
+    const keys = new Set([kanji.char]);
+    for (const question of bySentence) {
+      for (const char of getSentencePlainText(question.sentence ?? '')) {
+        if (isKanjiChar(char)) keys.add(char);
+      }
+    }
+    return { id: kanji.char, keys: [...keys], variants: bySentence };
   });
 
   return packQuestions(units, { count, random, layout, priorityIds: reviewChars });

@@ -268,6 +268,7 @@ describe('layout utilities', () => {
       strokeCount: true,
       strokeOrder: true,
       strokeSteps: true,
+      sentenceWriting: true,
       sentence: true,
       homophone: true,
       radical: true,

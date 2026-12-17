@@ -8,6 +8,7 @@ const modes: PrintMode[] = [
   'strokeCount',
   'strokeOrder',
   'strokeSteps',
+  'sentenceWriting',
   'sentence',
   'homophone',
   'radical',
@@ -16,7 +17,12 @@ const modes: PrintMode[] = [
   'readingWriting',
 ];
 // 問題ごとに高さが変わるモードは、もう1問入らないことまでは確かめない
-const variableHeight = new Set<PrintMode>(['sentence', 'homophone', 'strokeSteps']);
+const variableHeight = new Set<PrintMode>([
+  'sentence',
+  'homophone',
+  'strokeSteps',
+  'sentenceWriting',
+]);
 
 for (const mode of modes) {
   test(`${mode}: 2枚とも紙面に収まり、余白を残さない（12/15/20/25mm）`, async ({ page }) => {

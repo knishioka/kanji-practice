@@ -1,4 +1,5 @@
 import type { PrintMode, Question } from '../types';
+import { describeSentenceWriting } from './sentenceCloze';
 
 export interface AnswerRow {
   questionNumber: number;
@@ -16,6 +17,7 @@ export function supportsAnswerSheet(mode: PrintMode): boolean {
     case 'okurigana':
     case 'homophone':
     case 'antonym':
+    case 'sentenceWriting':
     case 'miniTest':
       return true;
     case 'writing':
@@ -87,6 +89,8 @@ function getAnswer(
           }
         : missing;
     }
+    case 'sentenceWriting':
+      return describeSentenceWriting(question);
     case 'writing':
     case 'sentence':
     case 'strokeOrder':
