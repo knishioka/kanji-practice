@@ -324,7 +324,7 @@ describe('useStore - answer sheet settings', () => {
     useStore.getState().setSettings({ showAnswerSheet: true });
     await useStore.persist.rehydrate();
     expect(useStore.getState().settings.showAnswerSheet).toBe(true);
-    expect(JSON.parse(localStorage.getItem('kanji-practice-settings') || '{}').version).toBe(8);
+    expect(JSON.parse(localStorage.getItem('kanji-practice-settings') || '{}').version).toBe(9);
     useStore.getState().resetSettings();
     expect(useStore.getState().settings.showAnswerSheet).toBe(false);
   });
@@ -391,5 +391,44 @@ describe('useStore - answer sheet settings', () => {
     useStore.getState().restorePracticeHistory(entry);
     expect(useStore.getState().settings.showAnswerSheet).toBe(false);
     expect(entry.settings).not.toHaveProperty('showAnswerSheet');
+  });
+});
+
+describe('useStore - 答え合わせの記録と日をあけた復習', () => {
+  beforeEach(() => {
+    useStore.setState({ practiceHistory: [], reviewSchedule: {} });
+    useStore.getState().resetSettings();
+  });
+
+  it('×が付いた字を予定に入れ、同じプリントを二重に記録しない', () => {
+    useStore.getState().setSettings({ grade: 2 });
+    useStore.getState().addPracticeHistory(3, ['海', '空', '雲']);
+    const [entry] = useStore.getState().practiceHistory;
+
+    useStore.getState().recordPracticeResult(entry.id, ['空', '山'], '2026-12-17');
+    expect(useStore.getState().reviewSchedule).toEqual({
+      '2:空': { grade: 2, char: '空', step: 0, dueOn: '2026-12-18' },
+    });
+    expect(useStore.getState().practiceHistory[0]).toMatchObject({
+      resultRecordedOn: '2026-12-17',
+      missedChars: ['空'],
+    });
+
+    useStore.getState().recordPracticeResult(entry.id, ['海'], '2026-12-17');
+    expect(Object.keys(useStore.getState().reviewSchedule)).toEqual(['2:空']);
+  });
+
+  it('予定は再読み込み後も残り、旧データには空の予定を補う', async () => {
+    useStore.getState().addPracticeHistory(1, ['山']);
+    const [entry] = useStore.getState().practiceHistory;
+    useStore.getState().recordPracticeResult(entry.id, ['山'], '2026-12-17');
+    await useStore.persist.rehydrate();
+    expect(useStore.getState().reviewSchedule['1:山']).toBeDefined();
+
+    const stored = JSON.parse(localStorage.getItem('kanji-practice-settings') ?? '{}');
+    delete stored.state.reviewSchedule;
+    localStorage.setItem('kanji-practice-settings', JSON.stringify({ ...stored, version: 8 }));
+    await useStore.persist.rehydrate();
+    expect(useStore.getState().reviewSchedule).toEqual({});
   });
 });
