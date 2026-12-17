@@ -7,6 +7,7 @@ const modes: PrintMode[] = [
   'writing',
   'strokeCount',
   'strokeOrder',
+  'strokeSteps',
   'sentence',
   'homophone',
   'radical',
@@ -15,7 +16,7 @@ const modes: PrintMode[] = [
   'readingWriting',
 ];
 // 問題ごとに高さが変わるモードは、もう1問入らないことまでは確かめない
-const variableHeight = new Set<PrintMode>(['sentence', 'homophone']);
+const variableHeight = new Set<PrintMode>(['sentence', 'homophone', 'strokeSteps']);
 
 for (const mode of modes) {
   test(`${mode}: 2枚とも紙面に収まり、余白を残さない（12/15/20/25mm）`, async ({ page }) => {
@@ -29,7 +30,7 @@ for (const mode of modes) {
     for (const cellSize of ['12', '15', '20', '25']) {
       await page.locator('input[type="range"][min="12"][max="25"]').fill(cellSize);
       await expect(page.locator('.a4-page')).toHaveCount(2);
-      if (mode === 'strokeOrder') {
+      if (mode === 'strokeOrder' || mode === 'strokeSteps') {
         await expect(page.locator('.a4-page svg').first()).toBeVisible();
       }
       await page.emulateMedia({ media: 'print' });

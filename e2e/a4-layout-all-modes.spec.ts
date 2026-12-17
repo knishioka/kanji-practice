@@ -9,6 +9,7 @@ const modeDetails: Record<PrintMode, { name: string; selector: string }> = {
   writing: { name: '書き練習', selector: '書き練習' },
   strokeCount: { name: '画数', selector: '画数' },
   strokeOrder: { name: '書き順', selector: '書き順' },
+  strokeSteps: { name: '書き順ステップ', selector: '書き順ステップ' },
   sentence: { name: '例文写経', selector: '例文写経' },
   homophone: { name: '同音異字', selector: '同音異字' },
   radical: { name: '部首', selector: '部首' },
@@ -105,7 +106,7 @@ test.describe('全モードA4レイアウト確認', () => {
 
 test.describe('練習マスを最大にしても右端からはみ出さない', () => {
   // 5年生は長い読み（例: 訓 こころよ.い）を含むため、情報欄の幅が固定されているかも確かめられる
-  for (const mode of ['writing', 'readingWriting', 'strokeOrder'] as const) {
+  for (const mode of ['writing', 'readingWriting', 'strokeOrder', 'strokeSteps'] as const) {
     test(`${modeDetails[mode].name}: マス12/15/25mm × 練習マス最大`, async ({ page }) => {
       await page.goto('/');
       await page.evaluate(() => localStorage.clear());

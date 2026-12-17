@@ -25,6 +25,7 @@ import {
 } from './print';
 import { AnswerSheet } from './print/AnswerSheet';
 import { MiniTestPage } from './print/MiniTestPage';
+import { StrokeStepsQuestion } from './print/StrokeStepsQuestion';
 
 interface Props {
   questions: Question[];
@@ -214,6 +215,17 @@ export const PrintablePages = forwardRef<HTMLDivElement, Props>(function Printab
       case 'strokeOrder':
         return (
           <StrokeOrderQuestion
+            key={index}
+            question={question}
+            questionNumber={questionNumber}
+            cellSize={settings.cellSize}
+            practiceCount={safePracticeCount}
+            gridStyle={settings.gridStyle}
+          />
+        );
+      case 'strokeSteps':
+        return (
+          <StrokeStepsQuestion
             key={index}
             question={question}
             questionNumber={questionNumber}

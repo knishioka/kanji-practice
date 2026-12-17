@@ -16,6 +16,7 @@ const modeDescriptions: Record<PrintMode, string> = {
   writing: '漢字を書きましょう',
   strokeCount: '漢字の画数を答えましょう',
   strokeOrder: '書き順を見て漢字を練習しましょう',
+  strokeSteps: '一画ずつ書き順をたどってから、なぞって書きましょう',
   sentence: '文を書き写しましょう',
   homophone: '同じ読みの漢字を使い分けましょう',
   radical: '漢字の部首を答えましょう',

@@ -44,6 +44,7 @@ export type PrintMode =
   | 'okurigana'
   | 'antonym'
   | 'strokeOrder'
+  | 'strokeSteps'
   | 'readingWriting'
   | 'miniTest';
 

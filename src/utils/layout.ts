@@ -14,9 +14,11 @@ import {
   ROW_LAYOUT,
   SENTENCE_LAYOUT,
   STROKE_ORDER_LAYOUT,
+  STROKE_STEPS_LAYOUT,
   WRITING_MODE_SAFE_WIDTH_MM,
 } from '../constants/print';
 import type { PrintMode, Question } from '../types';
+import { usesKanjiVG } from './kanjiVG';
 import { getSentencePlainText } from './sentenceRuby';
 import { pxToMm } from './units';
 
@@ -53,6 +55,32 @@ export function getHomophoneOptionLineCount(contextLength: number, cellSize: num
   return Math.max(1, Math.ceil((contextLength + BLANK_CHARS) / charsPerLine));
 }
 
+/** 書き順ステップの図1つの大きさ(mm)。 */
+export function getStrokeStepSize(cellSize: number): number {
+  return cellSize * STROKE_STEPS_LAYOUT.STEP_RATIO;
+}
+
+/** 書き順ステップの図が何行に折り返されるか。 */
+export function getStrokeStepLineCount(strokeCount: number, cellSize: number): number {
+  const width =
+    A4.SAFE_CONTENT_WIDTH_MM -
+    ROW_LAYOUT.NUMBER_WIDTH_MM -
+    STROKE_STEPS_LAYOUT.LABEL_WIDTH_MM -
+    ROW_LAYOUT.GAP_MM * 2;
+  const perLine = Math.max(1, fitCells(width, getStrokeStepSize(cellSize)));
+  return Math.max(1, Math.ceil(strokeCount / perLine));
+}
+
+function getStrokeStepsRowHeight(cellSize: number, strokeCount: number): number {
+  const lines = getStrokeStepLineCount(strokeCount, cellSize);
+  return (
+    lines * (getStrokeStepSize(cellSize) + ROW_LAYOUT.CELL_GAP_MM) +
+    STROKE_STEPS_LAYOUT.ROW_GAP_MM +
+    cellSize +
+    QUESTION_HEIGHT.strokeSteps.EXTRA_MM
+  );
+}
+
 function getHomophoneRowHeight(cellSize: number, optionLines: number): number {
   const { HEAD_RATIO, OPTION_RATIO } = QUESTION_HEIGHT.homophone;
   return cellSize * (HEAD_RATIO + OPTION_RATIO * optionLines);
@@ -81,6 +109,9 @@ export function getRowHeight(cellSize: number, mode: PrintMode, options?: Layout
       );
     case 'homophone':
       return getHomophoneRowHeight(cellSize, QUESTION_HEIGHT.homophone.MAX_OPTIONS);
+    case 'strokeSteps':
+      // 代表値: ステップ図が1行に収まる場合
+      return getStrokeStepsRowHeight(cellSize, 1);
     case 'readingWriting':
       return (
         cellSize * QUESTION_HEIGHT.readingWriting.RATIO + QUESTION_HEIGHT.readingWriting.EXTRA_MM
@@ -125,6 +156,9 @@ export function getQuestionHeight(
       getSentenceLineCount(length, cellSize),
     );
   }
+  if (mode === 'strokeSteps') {
+    return getStrokeStepsRowHeight(cellSize, question.kanji.strokeCount);
+  }
   if (mode === 'homophone' && question.homophoneQuestion) {
     const lines = question.homophoneQuestion.options.reduce(
       (sum, option) =>
@@ -154,7 +188,7 @@ export function getPageHeaderHeight(pageIndex: number, titleLines = 1): number {
 
 /** フッターの高さ(mm)。書き順モードはデータ出典の行が加わる。 */
 export function getPageFooterHeight(mode?: PrintMode): number {
-  return mode === 'strokeOrder'
+  return usesKanjiVG(mode)
     ? PAGE_LAYOUT.STROKE_ORDER_FOOTER_HEIGHT_MM
     : PAGE_LAYOUT.FOOTER_HEIGHT_MM;
 }
@@ -345,6 +379,9 @@ export function calculateModeMaxPracticeCount(mode: PrintMode, cellSize: number)
         1,
         fitCells(width - INDENT_MM - NUMBER_WIDTH_MM - wordWidth - GAP_MM * 2, cellSize) - 1,
       );
+    case 'strokeSteps':
+      // 2段目: 番号幅の空き + なぞり書き + 練習マス
+      return Math.max(1, fitCells(width - NUMBER_WIDTH_MM - GAP_MM, cellSize));
     case 'strokeOrder':
       // 番号 + 書き順お手本 + 情報欄 + 練習マス
       return Math.max(
@@ -357,6 +394,19 @@ export function calculateModeMaxPracticeCount(mode: PrintMode, cellSize: number)
     default:
       return Math.max(1, calculateSafePracticeCount(cellSize, Number.POSITIVE_INFINITY));
   }
+}
+
+/**
+ * 設定として保存できる練習マス数の上限（練習マスを使うどのモードでも1行に収まる最大値）。
+ * 実際に印刷する数は calculateModePracticeCount でモードごとにさらに丸める。
+ */
+export function calculateStoredPracticeColumnsLimit(cellSize: number): number {
+  return Math.max(
+    calculateMaxPracticeColumns(cellSize),
+    ...(['writing', 'readingWriting', 'strokeOrder', 'strokeSteps'] as const).map((mode) =>
+      calculateModeMaxPracticeCount(mode, cellSize),
+    ),
+  );
 }
 
 /**
