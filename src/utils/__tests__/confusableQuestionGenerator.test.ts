@@ -59,6 +59,16 @@ describe('generateConfusableQuestions', () => {
     }
   });
 
+  it('2年で「書」に絞っても「画く（かく）」を誤りとして出さない', () => {
+    const excluded = allKanji.filter((k) => k.grade === 2 && k.char !== '書').map((k) => k.char);
+    const questions = generateConfusableQuestions(2, 4, false, excluded);
+    expect(questions).toHaveLength(4);
+    for (const question of questions) {
+      expect(question.confusableQuestion?.answerKanji).toBe('書');
+      expect(question.confusableQuestion?.wrongWord).not.toBe('画く');
+    }
+  });
+
   it('解答ページには「まちがった字 → 正しい字」を出す', () => {
     const questions = generateConfusableQuestions(3, 5, false);
     const rows = generateAnswerRows(questions, 'confusable', 5);

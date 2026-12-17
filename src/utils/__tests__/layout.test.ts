@@ -18,12 +18,18 @@ import {
   calculateRecommendedPracticeColumns,
   calculateRowsPerPage,
   calculateSafePracticeCount,
+  getConfusableWordColumnWidth,
   getPageContentHeight,
   getQuestionHeight,
   getRowHeight,
 } from '../layout';
 
 describe('layout utilities', () => {
+  it('誤字直しの語欄はマスサイズに応じて6文字分の幅を確保する', () => {
+    expect(getConfusableWordColumnWidth(15)).toBeCloseTo(54);
+    expect(getConfusableWordColumnWidth(25)).toBeCloseTo(90);
+  });
+
   describe('calculateRowsPerPage', () => {
     // 1枚目で問題を並べられる高さ: 267 - 見出し22 - フッター7 = 238mm（印刷レイアウトの実測値に余裕を足したもの）
     it.each<[PrintMode, number, number]>([

@@ -7,6 +7,7 @@ import { MINI_TEST_QUESTION_COUNT } from '../constants/miniTest';
 import {
   A4,
   ANSWER_SHEET_LAYOUT,
+  CONFUSABLE_LAYOUT,
   MINI_TEST_LAYOUT,
   PAGE_LAYOUT,
   PRACTICE_COLUMNS,
@@ -45,6 +46,11 @@ function getSentenceRowHeight(cellSize: number, practiceRows: number, lines = 1)
     SENTENCE_LAYOUT.FURIGANA_PADDING_RATIO +
     lines * (SENTENCE_LAYOUT.EXAMPLE_ROW_RATIO + SENTENCE_LAYOUT.PRACTICE_ROW_RATIO * practiceRows);
   return cellSize * ratio + QUESTION_HEIGHT.sentence.EXTRA_MM;
+}
+
+/** 誤字直しの語欄の最小幅（mm）。 */
+export function getConfusableWordColumnWidth(cellSize: number): number {
+  return cellSize * CONFUSABLE_LAYOUT.WORD_RATIO * CONFUSABLE_LAYOUT.WORD_COLUMN_CHARS;
 }
 
 /** 同音異字で、選択肢の文脈が何行に折り返されるか。 */
