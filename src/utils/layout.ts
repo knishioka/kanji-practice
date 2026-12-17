@@ -143,6 +143,7 @@ export function getRowHeight(cellSize: number, mode: PrintMode, options?: Layout
     case 'radical':
     case 'okurigana':
     case 'antonym':
+    case 'confusable':
       return cellSize * QUESTION_HEIGHT.singleRow.RATIO + QUESTION_HEIGHT.singleRow.EXTRA_MM;
     default: {
       const _exhaustive: never = mode;

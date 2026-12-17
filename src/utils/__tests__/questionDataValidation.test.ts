@@ -40,6 +40,7 @@ const modeCheck: Record<PrintMode, true> = {
   strokeOrder: true,
   strokeSteps: true,
   sentenceWriting: true,
+  confusable: true,
   sentence: true,
   homophone: true,
   radical: true,

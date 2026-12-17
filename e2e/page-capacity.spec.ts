@@ -9,6 +9,7 @@ const modes: PrintMode[] = [
   'strokeOrder',
   'strokeSteps',
   'sentenceWriting',
+  'confusable',
   'sentence',
   'homophone',
   'radical',

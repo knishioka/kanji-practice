@@ -24,6 +24,7 @@ import {
   WritingQuestion,
 } from './print';
 import { AnswerSheet } from './print/AnswerSheet';
+import { ConfusableQuestion } from './print/ConfusableQuestion';
 import { MiniTestPage } from './print/MiniTestPage';
 import { SentenceWritingQuestion } from './print/SentenceWritingQuestion';
 import { StrokeStepsQuestion } from './print/StrokeStepsQuestion';
@@ -238,6 +239,15 @@ export const PrintablePages = forwardRef<HTMLDivElement, Props>(function Printab
       case 'sentenceWriting':
         return (
           <SentenceWritingQuestion
+            key={index}
+            question={question}
+            questionNumber={questionNumber}
+            cellSize={settings.cellSize}
+          />
+        );
+      case 'confusable':
+        return (
+          <ConfusableQuestion
             key={index}
             question={question}
             questionNumber={questionNumber}

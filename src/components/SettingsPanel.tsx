@@ -6,6 +6,10 @@ import {
   generateAntonymQuestions,
 } from '../utils/antonymQuestionGenerator';
 import {
+  canGenerateConfusableQuestions,
+  generateConfusableQuestions,
+} from '../utils/confusableQuestionGenerator';
+import {
   canGenerateHomophoneQuestions,
   generateHomophoneQuestions,
 } from '../utils/homophoneQuestionGenerator';
@@ -179,6 +183,9 @@ export function SettingsPanel() {
         case 'antonym':
           if (!canGenerateAntonymQuestions(grade, excluded)) return [];
           return generateAntonymQuestions(grade, count, random, excluded, 'mixed', layout);
+        case 'confusable':
+          if (!canGenerateConfusableQuestions(grade, excluded)) return [];
+          return generateConfusableQuestions(grade, count, random, excluded, layout);
         default:
           if (!canGenerateQuestions(grade, excluded)) return [];
           return generateQuestions(

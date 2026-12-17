@@ -46,6 +46,7 @@ export type PrintMode =
   | 'strokeOrder'
   | 'strokeSteps'
   | 'sentenceWriting'
+  | 'confusable'
   | 'readingWriting'
   | 'miniTest';
 
@@ -140,5 +141,12 @@ export interface Question {
     type: 'antonym' | 'synonym';
     sourceKanji: string;
     answerKanji: string;
+  };
+  /** 誤字直し: まちがった字を1つ含む語を見せ、誤りの字と正しい字を書かせる */
+  confusableQuestion?: {
+    wrongWord: string;
+    wrongKanji: string;
+    answerKanji: string;
+    reading: string;
   };
 }
