@@ -98,6 +98,8 @@ export const QUESTION_HEIGHT = {
   strokeOrder: { RATIO: 1, EXTRA_MM: 3.3, MIN_CONTENT_MM: 15 }, // 情報欄3行が最低15mm
   strokeCount: { RATIO: 1.37, EXTRA_MM: 3.3 },
   readingWriting: { RATIO: 2, EXTRA_MM: 3.8 },
+  // 書き順ステップ: ステップ図の行数 × (図 + すき間) + 段の間 + マス c + EXTRA_MM
+  strokeSteps: { EXTRA_MM: 3.3 },
   // 例文写経: c × (ふりがな 0.3 + 行数 × (お手本1 + 練習N)) + EXTRA_MM
   sentence: { EXTRA_MM: 9.6 },
   // 同音異字: c × (見出し+余白 HEAD_RATIO + 選択肢の行数 × OPTION_RATIO)
@@ -109,4 +111,12 @@ export const QUESTION_HEIGHT = {
     INDENT_RATIO: 0.9,
     BLANK_CHARS: 2,
   },
+} as const;
+
+// 書き順ステップモード: 1段目に「1画目まで→2画目まで…」の小さな図、2段目になぞり書きと練習マス
+export const STROKE_STEPS_LAYOUT = {
+  STEP_RATIO: 0.6, // ステップ図1つの大きさ（マスサイズ比）
+  LABEL_WIDTH_MM: 10, // 「12画」の欄
+  ROW_GAP_MM: 1.5, // 1段目と2段目の間
+  TRACING_CELLS: 2, // 2段目の先頭で薄い字をなぞるマス数
 } as const;

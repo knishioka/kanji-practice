@@ -206,6 +206,7 @@ describe('全モードの生成結果（ページ単位）', () => {
     ['sentence', kanjiModes],
     ['strokeCount', kanjiModes],
     ['strokeOrder', kanjiModes],
+    ['strokeSteps', kanjiModes],
     ['readingWriting', kanjiModes],
     ['radical', (g, l) => generateRadicalQuestions(g, 0, true, [], l)],
     ['okurigana', (g, l) => generateOkuriganaQuestions(g, 0, true, [], l)],
@@ -228,7 +229,7 @@ describe('全モードの生成結果（ページ単位）', () => {
             const room = getPageContentHeight(pageIndex, 1, mode);
             expect(used).toBeLessThanOrEqual(room + 1e-6);
             // 高さが一定のモードは、同じ高さの問題がもう1問入る余白を残さない
-            if (mode !== 'sentence' && mode !== 'homophone') {
+            if (mode !== 'sentence' && mode !== 'homophone' && mode !== 'strokeSteps') {
               expect(room - used).toBeLessThan(getRowHeight(cellSize, mode, options));
             }
             expect(sharesKanjiWithOtherQuestion(page)).toBe(false);

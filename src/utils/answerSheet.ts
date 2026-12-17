@@ -21,6 +21,7 @@ export function supportsAnswerSheet(mode: PrintMode): boolean {
     case 'writing':
     case 'sentence':
     case 'strokeOrder':
+    case 'strokeSteps':
     case 'readingWriting':
       return false;
     default: {
@@ -89,6 +90,7 @@ function getAnswer(
     case 'writing':
     case 'sentence':
     case 'strokeOrder':
+    case 'strokeSteps':
     case 'readingWriting':
       return missing;
     default: {

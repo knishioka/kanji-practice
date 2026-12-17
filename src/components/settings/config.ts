@@ -22,6 +22,7 @@ export const modes: { value: PrintMode; label: string; desc: string }[] = [
   { value: 'writing', label: '書き練習', desc: '読み方を見て漢字を書く' },
   { value: 'strokeCount', label: '画数', desc: '漢字の画数を答える' },
   { value: 'strokeOrder', label: '書き順', desc: '書き順を見て練習する' },
+  { value: 'strokeSteps', label: '書き順ステップ', desc: '一画ずつ書き順をたどる' },
   { value: 'sentence', label: '例文写経', desc: '例文を見て書き写す' },
   { value: 'homophone', label: '同音異字', desc: '同じ読みで異なる漢字を区別' },
   { value: 'radical', label: '部首', desc: '漢字の部首を答える' },
@@ -230,6 +231,13 @@ export const modeSettings: Record<PrintMode, ModeSettingsConfig> = {
     cellSizeLabel: '漢字サイズ',
   },
   strokeOrder: {
+    practiceColumns: true,
+    sentencePracticeRows: false,
+    gridStyle: true,
+    showHint: false,
+    cellSizeLabel: 'マスサイズ',
+  },
+  strokeSteps: {
     practiceColumns: true,
     sentencePracticeRows: false,
     gridStyle: true,

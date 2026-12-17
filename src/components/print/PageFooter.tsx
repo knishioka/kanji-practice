@@ -1,5 +1,5 @@
 import type { Grade, PrintMode } from '../../types';
-import { KANJIVG_LICENSE } from '../../utils/kanjiVG';
+import { KANJIVG_LICENSE, usesKanjiVG } from '../../utils/kanjiVG';
 
 interface Props {
   grade: Grade;
@@ -14,7 +14,7 @@ export function PageFooter({ grade, currentPage, totalPages, mode }: Props) {
       <div>
         {grade}年生 | {currentPage}/{totalPages}
       </div>
-      {mode === 'strokeOrder' && (
+      {usesKanjiVG(mode) && (
         <div className="mt-1 text-gray-300" style={{ fontSize: '6pt' }}>
           書き順データ: {KANJIVG_LICENSE.name} ({KANJIVG_LICENSE.license})
         </div>

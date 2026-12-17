@@ -11,10 +11,10 @@ import type {
   SpacedReviewSchedule,
 } from '../types';
 import {
-  calculateMaxPracticeColumns,
   calculateMaxSentencePracticeRows,
   calculateRecommendedPracticeColumns,
   calculateRowsPerPage,
+  calculateStoredPracticeColumnsLimit,
 } from '../utils/layout';
 import { MAX_PRACTICE_HISTORY } from '../utils/practiceHistory';
 import { recordReviewResult, toDateKey } from '../utils/spacedReview';
@@ -135,7 +135,7 @@ export const useStore = create<Store>()(
 
           // cellSizeが変更された場合、practiceColumnsを自動調整
           if (s.cellSize !== undefined) {
-            const maxColumns = calculateMaxPracticeColumns(s.cellSize);
+            const maxColumns = calculateStoredPracticeColumnsLimit(s.cellSize);
             if (newSettings.practiceColumns > maxColumns) {
               newSettings.practiceColumns = maxColumns;
             }
@@ -143,7 +143,7 @@ export const useStore = create<Store>()(
 
           // practiceColumnsが最大値を超えないように制限
           if (s.practiceColumns !== undefined) {
-            const maxColumns = calculateMaxPracticeColumns(newSettings.cellSize);
+            const maxColumns = calculateStoredPracticeColumnsLimit(newSettings.cellSize);
             newSettings.practiceColumns = Math.min(s.practiceColumns, maxColumns);
           }
 
