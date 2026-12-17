@@ -5,23 +5,12 @@
 
 import { getKanjiByGradeFiltered } from '../data/kanji';
 import type { Grade, Kanji, Question } from '../types';
+import { type PackUnit, packUnitsIntoPages } from './pagePacking';
 
 interface AntonymPair {
   source: Kanji;
   target: Kanji;
   type: 'antonym' | 'synonym';
-}
-
-/**
- * 配列をシャッフル（Fisher-Yates）
- */
-function shuffleArray<T>(array: T[]): T[] {
-  const result = [...array];
-  for (let i = result.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [result[i], result[j]] = [result[j], result[i]];
-  }
-  return result;
 }
 
 /**
@@ -79,40 +68,23 @@ export function generateAntonymQuestions(
   random: boolean,
   excludedChars: string[] = [],
   questionType: 'antonym' | 'synonym' | 'mixed' = 'mixed',
+  pageSizes: readonly number[] = [count],
 ): Question[] {
   // 学年に応じた漢字プールを取得
   const kanjiPool = getKanjiByGradeFiltered([grade], excludedChars);
 
-  // ペアを抽出
-  let pairs = extractPairs(kanjiPool);
+  // ペアを抽出し、問題タイプでフィルタ
+  const pairs = extractPairs(kanjiPool).filter(
+    (pair) => questionType === 'mixed' || pair.type === questionType,
+  );
 
-  // 問題タイプでフィルタ
-  if (questionType !== 'mixed') {
-    pairs = pairs.filter((p) => p.type === questionType);
-  }
-
-  if (pairs.length === 0) {
-    return [];
-  }
-
-  // シャッフルまたは順番に選択
-  const orderedPairs = random ? shuffleArray(pairs) : pairs;
-
-  // 使用済みペアを追跡（方向を区別：遠→近 と 近→遠 は別の問題）
-  const usedDirectionalPairs = new Set<string>();
-  const questions: Question[] = [];
-
-  let cycleCount = 0;
-  let pairIndex = 0;
-
-  while (questions.length < count) {
-    const pair = orderedPairs[pairIndex];
-    const key = `${pair.source.char}-${pair.target.char}`;
-
-    // 同じ方向の問題が未使用、または2周目以降なら追加
-    if (!usedDirectionalPairs.has(key) || cycleCount > 0) {
-      usedDirectionalPairs.add(key);
-      questions.push({
+  // 方向を区別した問題を単位にする（遠→近 と 近→遠 は別の問題）。
+  // 出題字と答えの字を keys にして、同じページで答えがほかの問題に印刷されないようにする。
+  const units: PackUnit<Question>[] = pairs.map((pair) => ({
+    id: `${pair.source.char}-${pair.target.char}`,
+    keys: [pair.source.char, pair.target.char],
+    variants: [
+      {
         kanji: pair.source,
         reading: pair.source.readings.on[0] || pair.source.readings.kun[0] || '',
         antonymQuestion: {
@@ -120,30 +92,11 @@ export function generateAntonymQuestions(
           sourceKanji: pair.source.char,
           answerKanji: pair.target.char,
         },
-      });
-    }
+      },
+    ],
+  }));
 
-    pairIndex++;
-
-    // 1周終了時にリセット
-    if (pairIndex >= orderedPairs.length) {
-      pairIndex = 0;
-      cycleCount++;
-      usedDirectionalPairs.clear();
-      // ランダムモードなら再シャッフル
-      if (random) {
-        const reshuffled = shuffleArray(orderedPairs);
-        orderedPairs.splice(0, orderedPairs.length, ...reshuffled);
-      }
-    }
-
-    // 無限ループ防止（10周まで）
-    if (cycleCount >= 10) {
-      break;
-    }
-  }
-
-  return questions.slice(0, count);
+  return packUnitsIntoPages(units, { count, pageSizes, random });
 }
 
 /**

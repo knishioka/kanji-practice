@@ -6,6 +6,7 @@
 import { MINI_TEST_QUESTION_COUNT, MINI_TEST_TOTAL_POINTS } from '../constants/miniTest';
 import { allKanji, getKanjiByGradeFiltered } from '../data/kanji';
 import type { Grade, Kanji, PracticeHistoryEntry, Question, ReviewRatio } from '../types';
+import { type PackUnit, packUnitsIntoPages } from './pagePacking';
 import { selectReviewKanji } from './reviewKanji';
 import { getSentencePlainText, isKanjiChar } from './sentenceRuby';
 
@@ -254,35 +255,6 @@ function shuffleArray<T>(array: T[]): T[] {
 }
 
 /**
- * 問題候補から指定数を選択
- * プールが足りない場合は繰り返し使用
- */
-function selectCandidates(
-  pool: QuestionCandidate[],
-  count: number,
-  random: boolean,
-): QuestionCandidate[] {
-  if (pool.length === 0) return [];
-
-  const selected: QuestionCandidate[] = [];
-
-  if (random) {
-    // ランダムにシャッフルして選択（足りなければ繰り返す）
-    while (selected.length < count) {
-      const shuffled = shuffleArray(pool);
-      selected.push(...shuffled);
-    }
-  } else {
-    // 順番に選択（足りなければ繰り返す）
-    while (selected.length < count) {
-      selected.push(...pool);
-    }
-  }
-
-  return selected.slice(0, count);
-}
-
-/**
  * 問題候補をQuestion型に変換
  */
 function candidatesToQuestions(candidates: QuestionCandidate[]): Question[] {
@@ -296,10 +268,15 @@ function candidatesToQuestions(candidates: QuestionCandidate[]): Question[] {
 
 /**
  * 問題を生成
+ * 1ページの中では同じ漢字を出題せず、全漢字を一巡するまで再出題しない。
+ * 漢字が1ページ分に足りない場合だけ、例語を変えて離れた位置で繰り返す。
  * @param grade - 対象学年
  * @param count - 生成する問題数
  * @param random - ランダム出題するか
  * @param excludedChars - 除外する漢字の配列
+ * @param focusChars - 重点漢字（指定時はこれだけを出題）
+ * @param review - 復習枠（履歴から選んだ漢字を先頭に混ぜる）
+ * @param pageSizes - ページごとの問題数（省略時は全体を1ページとみなす）
  * @returns 生成された問題配列
  */
 export function generateQuestions(
@@ -313,13 +290,14 @@ export function generateQuestions(
     history: readonly PracticeHistoryEntry[];
     rng?: () => number;
   },
+  pageSizes: readonly number[] = [count],
 ): Question[] {
   const kanjiPool = getKanjiByGradeFiltered(
     [grade],
     getEffectiveExcludedChars(grade, excludedChars, focusChars),
   );
 
-  if (kanjiPool.length === 0) {
+  if (kanjiPool.length === 0 || count <= 0) {
     return [];
   }
 
@@ -335,19 +313,19 @@ export function generateQuestions(
         review.rng,
       )
     : [];
-  const reviewCandidates = reviewChars.flatMap((char) =>
-    selectCandidates(
-      questionPool.filter((candidate) => candidate.kanji.char === char),
-      1,
-      random,
-    ),
-  );
-  const selected = [
-    ...reviewCandidates,
-    ...selectCandidates(questionPool, count - reviewCandidates.length, random),
-  ];
 
-  return candidatesToQuestions(selected);
+  const units: PackUnit<QuestionCandidate>[] = kanjiPool.map((kanji) => {
+    const candidates = questionPool.filter((candidate) => candidate.kanji.char === kanji.char);
+    return {
+      id: kanji.char,
+      keys: [kanji.char],
+      variants: random ? shuffleArray(candidates) : candidates,
+    };
+  });
+
+  return candidatesToQuestions(
+    packUnitsIntoPages(units, { count, pageSizes, random, priorityIds: reviewChars }),
+  );
 }
 
 function writingPromptKey(kanji: Kanji, example: QuestionCandidate['example']): string {

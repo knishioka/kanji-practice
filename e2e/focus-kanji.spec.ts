@@ -23,6 +23,8 @@ test('重点漢字を選択・保存し、除外優先の空状態から全解�
       }),
     )
     .toEqual(['一']);
+  // 1枚分に足りないときも満杯まで埋め、繰り返していることを画面で知らせる
+  await expect(page.getByTestId('page-repeat-notice')).toContainText('1種類の問題を');
   await page.reload();
   await expect(
     page.getByRole('button', { name: '重点漢字を選ぶ (1字を選択中)', exact: true }),

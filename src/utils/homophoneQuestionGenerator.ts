@@ -5,6 +5,7 @@
 
 import { getKanjiByGradeFiltered } from '../data/kanji';
 import type { Grade, Kanji, Question } from '../types';
+import { type PackUnit, packUnitsIntoPages } from './pagePacking';
 import { getSentencePlainText } from './sentenceRuby';
 
 /**
@@ -109,62 +110,36 @@ export function generateHomophoneQuestions(
   count: number,
   random: boolean,
   excludedChars: string[] = [],
+  pageSizes: readonly number[] = [count],
 ): Question[] {
   const kanjiPool = getKanjiByGradeFiltered([grade], excludedChars);
+  const groups = extractHomophoneGroups(buildHomophoneIndex(kanjiPool));
 
-  if (kanjiPool.length === 0) {
-    return [];
-  }
-
-  const index = buildHomophoneIndex(kanjiPool);
-  const groups = extractHomophoneGroups(index);
-
-  if (groups.length === 0) {
-    return [];
-  }
-
-  // 各グループから問題を生成
-  const questions: Question[] = [];
-  const orderedGroups = random ? shuffleArray(groups) : groups;
-
-  let groupIndex = 0;
-  while (questions.length < count && groups.length > 0) {
-    const group = orderedGroups[groupIndex % orderedGroups.length];
-
+  // 選択肢の漢字はすべて答えになるため、同じ漢字を含む別の読みは同じページに置かない
+  const units: PackUnit<Question>[] = groups.flatMap((group) => {
     // グループの最初の漢字を正解として使用
     const targetKanji = kanjiPool.find((k) => k.char === group.kanji[0].char);
+    if (!targetKanji) return [];
+    const options = (random ? shuffleArray(group.kanji) : group.kanji).map((opt) => ({
+      kanji: opt.char,
+      context: opt.context,
+    }));
+    return [
+      {
+        id: group.reading,
+        keys: group.kanji.map((item) => item.char),
+        variants: [
+          {
+            kanji: targetKanji,
+            reading: group.reading,
+            homophoneQuestion: { reading: group.reading, options },
+          },
+        ],
+      },
+    ];
+  });
 
-    if (targetKanji) {
-      // char を kanji にマッピング
-      const options = (random ? shuffleArray(group.kanji) : group.kanji).map((opt) => ({
-        kanji: opt.char,
-        context: opt.context,
-      }));
-
-      questions.push({
-        kanji: targetKanji,
-        reading: group.reading,
-        homophoneQuestion: {
-          reading: group.reading,
-          options,
-        },
-      });
-    }
-
-    groupIndex++;
-
-    // 全グループを使い切ったらシャッフルして再利用
-    if (groupIndex >= orderedGroups.length && questions.length < count) {
-      groupIndex = 0;
-      if (random) {
-        // 再シャッフル
-        const reshuffled = shuffleArray(orderedGroups);
-        orderedGroups.splice(0, orderedGroups.length, ...reshuffled);
-      }
-    }
-  }
-
-  return questions.slice(0, count);
+  return packUnitsIntoPages(units, { count, pageSizes, random });
 }
 
 /**

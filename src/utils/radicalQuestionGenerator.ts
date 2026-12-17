@@ -8,19 +8,8 @@
 
 import { getKanjiByGradeFiltered } from '../data/kanji';
 import type { Grade, Question } from '../types';
+import { type PackUnit, packUnitsIntoPages } from './pagePacking';
 import { filterKanjiWithRadical, resolveRadical } from './radicalUtils';
-
-/**
- * 配列をシャッフル（Fisher-Yates）
- */
-function shuffleArray<T>(array: T[]): T[] {
-  const result = [...array];
-  for (let i = result.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [result[i], result[j]] = [result[j], result[i]];
-  }
-  return result;
-}
 
 /**
  * 部首問題を生成
@@ -35,49 +24,33 @@ export function generateRadicalQuestions(
   count: number,
   random: boolean,
   excludedChars: string[] = [],
+  pageSizes: readonly number[] = [count],
 ): Question[] {
   const kanjiPool = getKanjiByGradeFiltered([grade], excludedChars);
-  // 新しいユーティリティを使用して部首データを持つ漢字のみをフィルタ
-  const kanjiWithRadical = filterKanjiWithRadical(kanjiPool);
-
-  if (kanjiWithRadical.length === 0) {
-    return [];
-  }
-
-  const questions: Question[] = [];
-  const orderedPool = random ? shuffleArray(kanjiWithRadical) : kanjiWithRadical;
-
-  let poolIndex = 0;
-  while (questions.length < count) {
-    const kanji = orderedPool[poolIndex % orderedPool.length];
-
-    // 新しいユーティリティを使用して部首を解決
+  // 部首データを持つ漢字のみが出題対象
+  const units: PackUnit<Question>[] = filterKanjiWithRadical(kanjiPool).flatMap((kanji) => {
     const radical = resolveRadical(kanji);
-    if (radical) {
-      questions.push({
-        kanji,
-        reading: kanji.readings.on[0] || kanji.readings.kun[0] || '',
-        radicalQuestion: {
-          targetKanji: kanji.char,
-          answerRadical: radical.char,
-          answerRadicalName: radical.name,
-        },
-      });
-    }
+    if (!radical) return [];
+    return [
+      {
+        id: kanji.char,
+        keys: [kanji.char],
+        variants: [
+          {
+            kanji,
+            reading: kanji.readings.on[0] || kanji.readings.kun[0] || '',
+            radicalQuestion: {
+              targetKanji: kanji.char,
+              answerRadical: radical.char,
+              answerRadicalName: radical.name,
+            },
+          },
+        ],
+      },
+    ];
+  });
 
-    poolIndex++;
-
-    // プールを使い切ったらシャッフルして再利用
-    if (poolIndex >= orderedPool.length && questions.length < count) {
-      poolIndex = 0;
-      if (random) {
-        const reshuffled = shuffleArray(orderedPool);
-        orderedPool.splice(0, orderedPool.length, ...reshuffled);
-      }
-    }
-  }
-
-  return questions.slice(0, count);
+  return packUnitsIntoPages(units, { count, pageSizes, random });
 }
 
 /**
