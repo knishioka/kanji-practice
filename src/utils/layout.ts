@@ -113,8 +113,8 @@ function getSentenceWritingRowHeight(cellSize: number, lines: number): number {
 }
 
 function getHomophoneRowHeight(cellSize: number, optionLines: number): number {
-  const { HEAD_RATIO, OPTION_RATIO } = QUESTION_HEIGHT.homophone;
-  return cellSize * (HEAD_RATIO + OPTION_RATIO * optionLines);
+  const { HEAD_RATIO, OPTION_RATIO, OPTION_EXTRA_MM } = QUESTION_HEIGHT.homophone;
+  return cellSize * HEAD_RATIO + optionLines * (cellSize * OPTION_RATIO + OPTION_EXTRA_MM);
 }
 
 /**

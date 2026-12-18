@@ -1,4 +1,5 @@
-import { expect, test } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
+import { allKanji } from '../src/data/kanji';
 import type { PrintMode } from '../src/types';
 
 // 印刷レイアウトで、各ページが紙面に収まり、かつ同じ高さの問題がもう1問入る余白を残さないこと。
@@ -18,13 +19,75 @@ const modes: PrintMode[] = [
   'antonym',
   'readingWriting',
 ];
-// 問題ごとに高さが変わるモードは、もう1問入らないことまでは確かめない
+// 問題ごとに高さが変わるモードは、次のページの先頭へ回った問題が入らないことを確かめる
 const variableHeight = new Set<PrintMode>([
   'sentence',
   'homophone',
   'strokeSteps',
   'sentenceWriting',
 ]);
+const usesStrokeData = new Set<PrintMode>(['strokeOrder', 'strokeSteps', 'strokeQuiz']);
+
+const strokeCounts = new Map(allKanji.map((kanji) => [kanji.char, kanji.strokeCount]));
+
+// 書き順データの取得に失敗すると図の行数が変わる。外部に頼らず、実際の画数どおりのデータを返す。
+test.beforeEach(async ({ page }) => {
+  await page.route('https://raw.githubusercontent.com/KanjiVG/**', async (route) => {
+    const codePoint =
+      route
+        .request()
+        .url()
+        .match(/([0-9a-f]+)\.svg$/)?.[1] ?? '';
+    const strokeCount = strokeCounts.get(String.fromCodePoint(Number.parseInt(codePoint, 16))) ?? 1;
+    const paths = Array.from(
+      { length: strokeCount },
+      (_, i) => `<path id="kvg:${codePoint}-s${i + 1}" d="M10,${5 + i * 3}L99,${5 + i * 3}"/>`,
+    ).join('');
+    await route.fulfill({
+      contentType: 'image/svg+xml',
+      headers: { 'access-control-allow-origin': '*' },
+      body: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 109 109">${paths}</svg>`,
+    });
+  });
+});
+
+/** 問題の高さは書き順データの表示後に決まるので、全問の読み込みを待つ。 */
+async function waitForStrokeData(page: Page) {
+  await expect(page.locator('.a4-page svg').first()).toBeVisible();
+  await expect(page.locator('.a4-page').getByText('...', { exact: true })).toHaveCount(0);
+}
+
+/**
+ * 印刷レイアウトでの各ページの寸法(mm)。
+ * 印刷時のフッターは最後の問題の直後に付くため、余白はフッターまでではなく紙の下端から測る。
+ */
+async function measureSheets(page: Page) {
+  await page.emulateMedia({ media: 'print' });
+  const sheets = await page.locator('.a4-page').evaluateAll((pages) =>
+    pages.map((sheet) => {
+      const px = 96 / 25.4;
+      const box = sheet.getBoundingClientRect();
+      const paperBottom = box.bottom - parseFloat(getComputedStyle(sheet).paddingBottom);
+      const footer = sheet.lastElementChild?.getBoundingClientRect();
+      const heights = Array.from(sheet.querySelector('.flex-grow')?.children ?? []).map(
+        (question) =>
+          (question.getBoundingClientRect().height +
+            parseFloat(getComputedStyle(question).marginBottom)) /
+          px,
+      );
+      return {
+        count: heights.length,
+        pageHeightMm: box.height / px,
+        // フッターの下に残る余白。負なら紙からはみ出している
+        slackMm: (paperBottom - (footer?.bottom ?? 0)) / px,
+        firstMm: heights[0] ?? 0,
+        tallestMm: Math.max(...heights),
+      };
+    }),
+  );
+  await page.emulateMedia({ media: 'screen' });
+  return sheets;
+}
 
 for (const mode of modes) {
   test(`${mode}: 2枚とも紙面に収まり、余白を残さない（12/15/20/25mm）`, async ({ page }) => {
@@ -38,44 +101,16 @@ for (const mode of modes) {
     for (const cellSize of ['12', '15', '20', '25']) {
       await page.locator('input[type="range"][min="12"][max="25"]').fill(cellSize);
       await expect(page.locator('.a4-page')).toHaveCount(2);
-      if (mode === 'strokeOrder' || mode === 'strokeSteps' || mode === 'strokeQuiz') {
-        await expect(page.locator('.a4-page svg').first()).toBeVisible();
-      }
-      await page.emulateMedia({ media: 'print' });
-      const sheets = await page.locator('.a4-page').evaluateAll((pages) =>
-        pages.map((sheet) => {
-          const px = 96 / 25.4;
-          const box = sheet.getBoundingClientRect();
-          const bottom = box.bottom - parseFloat(getComputedStyle(sheet).paddingBottom);
-          const questions = Array.from(sheet.querySelector('.flex-grow')?.children ?? []);
-          const footer = sheet.lastElementChild?.getBoundingClientRect();
-          const rects = questions.map((q) => q.getBoundingClientRect());
-          const lastBottom = Math.max(...rects.map((r) => r.bottom));
-          const pitch =
-            rects.length > 1
-              ? (rects[rects.length - 1].top - rects[0].top) / (rects.length - 1)
-              : 0;
-          return {
-            count: questions.length,
-            pageHeightMm: box.height / px,
-            footerOverflowMm: ((footer?.bottom ?? 0) - bottom) / px,
-            questionOverlapMm: (lastBottom - (footer?.top ?? 0)) / px,
-            slackMm: ((footer?.top ?? 0) - lastBottom) / px,
-            pitchMm: pitch / px,
-          };
-        }),
-      );
-      await page.emulateMedia({ media: 'screen' });
+      if (usesStrokeData.has(mode)) await waitForStrokeData(page);
+      const sheets = await measureSheets(page);
 
       for (const [index, sheet] of sheets.entries()) {
         const where = `${mode} ${cellSize}mm ${index + 1}枚目 ${JSON.stringify(sheet)}`;
         expect(sheet.count, where).toBeGreaterThan(0);
         expect(Math.abs(sheet.pageHeightMm - 297), where).toBeLessThan(0.5);
-        expect(sheet.footerOverflowMm, where).toBeLessThanOrEqual(0.5);
-        expect(sheet.questionOverlapMm, where).toBeLessThanOrEqual(0.5);
-        if (!variableHeight.has(mode)) {
-          expect(sheet.slackMm, where).toBeLessThan(sheet.pitchMm);
-        }
+        expect(sheet.slackMm, where).toBeGreaterThanOrEqual(-0.5);
+        const next = variableHeight.has(mode) ? sheets[index + 1]?.firstMm : sheet.tallestMm;
+        if (next !== undefined) expect(sheet.slackMm, where).toBeLessThan(next);
       }
     }
   });
@@ -90,15 +125,8 @@ test('strokeSteps: 1年生・15mmでは1枚に8問入る', async ({ page }) => {
   await page.getByTestId('mode-selector-strokeSteps').click();
   await page.locator('input[type="range"][min="12"][max="25"]').fill('15');
   await expect(page.locator('.a4-page')).toHaveCount(1);
-  await expect(page.locator('.a4-page svg').first()).toBeVisible();
+  await waitForStrokeData(page);
   await expect(page.getByTestId('stroke-steps-row')).toHaveCount(8);
-
-  await page.emulateMedia({ media: 'print' });
-  const overlapMm = await page.locator('.a4-page').evaluate((sheet) => {
-    const rows = Array.from(sheet.querySelectorAll('[data-testid="stroke-steps-row"]'));
-    const lastBottom = Math.max(...rows.map((row) => row.getBoundingClientRect().bottom));
-    const footerTop = sheet.lastElementChild?.getBoundingClientRect().top ?? 0;
-    return (lastBottom - footerTop) / (96 / 25.4);
-  });
-  expect(overlapMm).toBeLessThanOrEqual(0.5);
+  const [sheet] = await measureSheets(page);
+  expect(sheet.slackMm).toBeGreaterThanOrEqual(-0.5);
 });
