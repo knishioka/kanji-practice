@@ -16,6 +16,20 @@ function tokenizeContext(context: string, kanji: string): HomophoneToken[] {
   return chars.includes(kanji) ? tokens : [{ kind: 'blank' }, ...tokens];
 }
 
+/** 見出し【よみ】の文字の大きさ(mm)。長いよみは、折り返さず列の幅に入るまで縮める。 */
+export function getHomophoneHeadingFontSize(
+  reading: string,
+  cellSize: number,
+  columnWidth: number,
+): number {
+  const { HEAD_FONT_RATIO, HEAD_PADDING_X_RATIO, HEAD_NUMBER_RATIO, HEAD_GAP_RATIO } =
+    HOMOPHONE_LAYOUT;
+  const width =
+    columnWidth - cellSize * (HEAD_NUMBER_RATIO + HEAD_GAP_RATIO + HEAD_PADDING_X_RATIO * 2);
+  const charCount = Array.from(`【${reading}】`).length;
+  return Math.min(cellSize * HEAD_FONT_RATIO, width / charCount);
+}
+
 /** 選択肢1つを、列の幅 columnWidth (mm) に合わせて行に分ける。 */
 export function getHomophoneOptionLines(
   option: { kanji: string; context: string },

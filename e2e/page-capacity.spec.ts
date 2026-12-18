@@ -192,6 +192,41 @@ for (const [mode, maxCellSize] of Object.entries(QUESTION_COLUMNS.MAX_CELL_SIZE)
   });
 }
 
+test('homophone: 長い見出しも2列の幅に1行で収まり、紙面からはみ出さない', async ({ page }) => {
+  await page.goto('/');
+  // 3年生の「整」「調」だけにすると、最も長い見出し【ととのえる】が繰り返し出る
+  const excluded = allKanji
+    .filter((kanji) => kanji.grade === 3 && !['整', '調'].includes(kanji.char))
+    .map((kanji) => kanji.char);
+  await page.evaluate((chars) => {
+    const key = 'kanji-practice-settings';
+    const saved = JSON.parse(localStorage.getItem(key) ?? '{}');
+    saved.state.settings = { ...saved.state.settings, grade: 3, mode: 'homophone', random: false };
+    saved.state.excludedKanji = { 3: chars };
+    localStorage.setItem(key, JSON.stringify(saved));
+  }, excluded);
+  await page.reload();
+  // 字幅の広いフォントでも収まること
+  await page.addStyleTag({
+    content: '[data-testid="question-column"] { letter-spacing: 0.7px; }',
+  });
+  for (const cellSize of cellSizes) {
+    await page.locator('input[type="range"][min="12"][max="25"]').fill(cellSize);
+    await expect(page.getByText('【ととのえる】').first()).toBeVisible();
+    const [sheet] = await measureSheets(page);
+    expect(sheet.slackMm, `${cellSize}mm`).toBeGreaterThanOrEqual(-0.5);
+    const overflow = await page.getByTestId('question-column').evaluateAll((columns) =>
+      columns.flatMap((column) => {
+        const right = column.getBoundingClientRect().right;
+        return Array.from(column.querySelectorAll('*'))
+          .map((el) => el.getBoundingClientRect().right - right)
+          .filter((excess) => excess > 0.5);
+      }),
+    );
+    expect(overflow, `${cellSize}mm`).toEqual([]);
+  }
+});
+
 test('reading: 1列と2列を切り替えられ、再読み込みしても保たれる', async ({ page }) => {
   await page.goto('/');
   await page.evaluate(() => localStorage.clear());

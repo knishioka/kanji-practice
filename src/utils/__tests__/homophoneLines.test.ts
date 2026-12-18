@@ -1,8 +1,21 @@
 import { describe, expect, it } from 'vitest';
-import { getHomophoneOptionHeight, getHomophoneOptionLines } from '../homophoneLines';
+import {
+  getHomophoneHeadingFontSize,
+  getHomophoneOptionHeight,
+  getHomophoneOptionLines,
+} from '../homophoneLines';
 
 const textOf = (lines: ReturnType<typeof getHomophoneOptionLines>) =>
   lines.map((line) => line.map((token) => (token.kind === 'blank' ? '□' : token.text)).join(''));
+
+describe('getHomophoneHeadingFontSize', () => {
+  it('列に入る見出しは通常の大きさ、入らない長い見出しだけ縮める', () => {
+    expect(getHomophoneHeadingFontSize('キュウ', 15, 86)).toBeCloseTo(15 * 0.55);
+    expect(getHomophoneHeadingFontSize('ととのえる', 25, 180)).toBeCloseTo(25 * 0.55);
+    // 86 - 25 × (0.8 + 2/15 + 0.3) = 55.17mm を7文字で分ける
+    expect(getHomophoneHeadingFontSize('ととのえる', 25, 86)).toBeCloseTo(55.167 / 7, 2);
+  });
+});
 
 describe('getHomophoneOptionLines', () => {
   it('文脈の中の漢字をすべて空欄にし、幅が足りれば1行のまま', () => {

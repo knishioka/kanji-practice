@@ -122,8 +122,13 @@ export const QUESTION_HEIGHT = {
   homophone: { HEAD_RATIO: 1.395, MAX_OPTIONS: 3 },
 } as const;
 
-// 同音異字の選択肢（番号 + 文脈。文脈の中の漢字は空欄にする）
+// 同音異字の見出し（番号 + 【よみ】）と選択肢（番号 + 文脈。文脈の中の漢字は空欄にする）
 export const HOMOPHONE_LAYOUT = {
+  HEAD_FONT_RATIO: 0.55, // 見出しの文字の大きさ（列に入らない長いよみは縮める）
+  HEAD_LINE_RATIO: 0.825, // 見出しの行の高さ（文字0.55 × 行の高さ1.5）
+  HEAD_PADDING_X_RATIO: 0.15, // 見出しの左右の内側の余白
+  HEAD_NUMBER_RATIO: 0.8, // 2けたの問題番号に見込む幅
+  HEAD_GAP_RATIO: 2 / 15, // 問題番号と見出しの間
   FONT_RATIO: 0.45, // 文脈の文字の大きさ（マスサイズ比）
   LINE_RATIO: 0.675, // 1行の高さ（文字0.45 × 行の高さ1.5）
   OPTION_GAP_RATIO: 0.08, // 選択肢の間

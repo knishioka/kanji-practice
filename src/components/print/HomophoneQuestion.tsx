@@ -1,6 +1,7 @@
 import { HOMOPHONE_LAYOUT } from '../../constants/print';
 import type { Question } from '../../types';
 import {
+  getHomophoneHeadingFontSize,
   getHomophoneLineHeight,
   getHomophoneOptionLines,
   type HomophoneToken,
@@ -21,16 +22,13 @@ export function HomophoneQuestion({ question, questionNumber, cellSize, columnWi
     return null;
   }
 
-  // セルサイズに応じたスケーリング係数
-  const scale = cellSize / 15; // 基準サイズ15mmでscale=1
-
   return (
     <div className="avoid-break" style={{ marginBottom: `${cellSize * 0.3}mm` }}>
       {/* 読み見出し */}
       <div
         className="flex items-center"
         style={{
-          gap: `${2 * scale}mm`,
+          gap: `${cellSize * HOMOPHONE_LAYOUT.HEAD_GAP_RATIO}mm`,
           marginBottom: `${cellSize * 0.15}mm`,
         }}
       >
@@ -38,10 +36,11 @@ export function HomophoneQuestion({ question, questionNumber, cellSize, columnWi
           {questionNumber}.
         </span>
         <span
-          className="font-bold bg-gray-100 rounded"
+          className="font-bold bg-gray-100 rounded whitespace-nowrap"
           style={{
-            fontSize: `${cellSize * 0.55}mm`,
-            padding: `${cellSize * 0.1}mm ${cellSize * 0.15}mm`,
+            fontSize: `${getHomophoneHeadingFontSize(homophone.reading, cellSize, columnWidth)}mm`,
+            lineHeight: `${cellSize * HOMOPHONE_LAYOUT.HEAD_LINE_RATIO}mm`,
+            padding: `${cellSize * 0.1}mm ${cellSize * HOMOPHONE_LAYOUT.HEAD_PADDING_X_RATIO}mm`,
           }}
         >
           【{homophone.reading}】
