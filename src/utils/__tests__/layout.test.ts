@@ -57,11 +57,29 @@ describe('layout utilities', () => {
       expect(getQuestionColumnWidth(2)).toBe(86);
     });
 
-    it('読み練習だけが2列になり、ほかのモードは指定しても1列のまま', () => {
-      expect(getQuestionColumnCount('reading', 2)).toBe(2);
-      expect(getQuestionColumnCount('reading', 1)).toBe(1);
-      expect(getQuestionColumnCount('reading')).toBe(1);
-      expect(getQuestionColumnCount('writing', 2)).toBe(1);
+    it('対応モードだけが2列になり、ほかのモードは指定しても1列のまま', () => {
+      expect(getQuestionColumnCount('reading', 25, 2)).toBe(2);
+      expect(getQuestionColumnCount('homophone', 25, 2)).toBe(2);
+      expect(getQuestionColumnCount('reading', 15, 1)).toBe(1);
+      expect(getQuestionColumnCount('reading', 15)).toBe(1);
+      expect(getQuestionColumnCount('writing', 15, 2)).toBe(1);
+    });
+
+    it('文の書き取りは22mmまで2列、23mm以上は1列', () => {
+      expect(getQuestionColumnCount('sentenceWriting', 22, 2)).toBe(2);
+      expect(getQuestionColumnCount('sentenceWriting', 23, 2)).toBe(1);
+    });
+
+    it('2列では、幅が狭いぶん折り返して1問が高くなる', () => {
+      const question = {
+        kanji: { char: '雨' },
+        sentence: `{雨|あめ}がふったので、かさをもっていえにかえる。`,
+      } as Question;
+      const single = getQuestionHeight(question, 'sentenceWriting', 15);
+      const double = getQuestionHeight(question, 'sentenceWriting', 15, { questionColumns: 2 });
+      // 3行: 3 × 15 × 1.3 + 2 × 1.5 + 3.175
+      expect(single).toBeCloseTo(15 * 1.3 * 2 + 1.5 + 3.175);
+      expect(double).toBeCloseTo(15 * 1.3 * 3 + 3 + 3.175);
     });
 
     it('2列の問題数は1列のちょうど2倍', () => {

@@ -142,6 +142,15 @@ export function packUnitsIntoPages<T>(
         return cycle.find(isFresh);
       }
 
+      // まだ出していない問題が残っているなら、高さが合わないだけ。繰り返しで埋めずに列を終える
+      const hasTallerFresh = usable.some(
+        (unit) =>
+          !isBlocked(unit) &&
+          !placed.includes(unit.id) &&
+          heightOf(nextVariant(unit)) <= room + FIT_EPSILON,
+      );
+      if (hasTallerFresh) return undefined;
+
       // 3. 1ページ分に足りない: 回数が少なく、直前の出題から最も離れた問題を繰り返す
       const nonBlocked = usable.filter((unit) => !isBlocked(unit) && fits(unit));
       if (nonBlocked.length === 0) return undefined;

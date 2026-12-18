@@ -1,12 +1,20 @@
+import { HOMOPHONE_LAYOUT } from '../../constants/print';
 import type { Question } from '../../types';
+import {
+  getHomophoneLineHeight,
+  getHomophoneOptionLines,
+  type HomophoneToken,
+} from '../../utils/homophoneLines';
 
 interface Props {
   question: Question;
   questionNumber: number;
   cellSize: number;
+  /** 問題を並べる列の幅(mm) */
+  columnWidth: number;
 }
 
-export function HomophoneQuestion({ question, questionNumber, cellSize }: Props) {
+export function HomophoneQuestion({ question, questionNumber, cellSize, columnWidth }: Props) {
   const homophone = question.homophoneQuestion;
 
   if (!homophone) {
@@ -41,28 +49,31 @@ export function HomophoneQuestion({ question, questionNumber, cellSize }: Props)
       </div>
 
       {/* 各漢字の文脈問題 */}
-      <div style={{ marginLeft: `${cellSize * 0.5}mm` }}>
+      <div style={{ marginLeft: `${cellSize * HOMOPHONE_LAYOUT.MARGIN_LEFT_RATIO}mm` }}>
         {homophone.options.map((option, index) => (
           <div
             key={index}
-            className="flex items-center"
+            className="flex items-start"
             style={{
-              gap: `${1.5 * scale}mm`,
-              marginBottom: `${cellSize * 0.08}mm`,
+              gap: `${cellSize * HOMOPHONE_LAYOUT.LABEL_GAP_RATIO}mm`,
+              marginBottom: `${cellSize * HOMOPHONE_LAYOUT.OPTION_GAP_RATIO}mm`,
             }}
           >
             <span
               className="text-gray-500 shrink-0"
               style={{
                 fontSize: `${cellSize * 0.35}mm`,
-                width: `${cellSize * 0.4}mm`,
+                lineHeight: `${cellSize * HOMOPHONE_LAYOUT.LINE_RATIO}mm`,
+                width: `${cellSize * HOMOPHONE_LAYOUT.LABEL_RATIO}mm`,
               }}
             >
               {index + 1})
             </span>
-            <span style={{ fontSize: `${cellSize * 0.45}mm` }}>
-              {renderContextWithBlank(option.context, option.kanji, cellSize)}
-            </span>
+            <div style={{ fontSize: `${cellSize * HOMOPHONE_LAYOUT.FONT_RATIO}mm` }}>
+              {getHomophoneOptionLines(option, cellSize, columnWidth).map((line, lineIndex) => (
+                <HomophoneLine key={lineIndex} line={line} cellSize={cellSize} />
+              ))}
+            </div>
           </div>
         ))}
       </div>
@@ -70,48 +81,32 @@ export function HomophoneQuestion({ question, questionNumber, cellSize }: Props)
   );
 }
 
-/**
- * 文脈の中で対象漢字を空欄（___）に置き換えて表示
- */
-function renderContextWithBlank(context: string, kanji: string, cellSize: number) {
-  // 文脈内に漢字が含まれている場合、空欄に置き換え
-  if (context.includes(kanji)) {
-    const parts = context.split(kanji);
-    return (
-      <>
-        {parts.map((part, i) => (
-          <span key={i}>
-            {part}
-            {i < parts.length - 1 && (
-              <span
-                className="inline-block border-b-2 border-gray-400 mx-0.5 text-center"
-                style={{
-                  width: `${cellSize * 0.8}mm`,
-                  minWidth: '1.5em',
-                }}
-              >
-                {'　'}
-              </span>
-            )}
-          </span>
-        ))}
-      </>
-    );
-  }
-
-  // 漢字が含まれていない場合は、先頭に空欄を配置
+/** 文脈の1行。対象の漢字は下線の空欄にする。 */
+function HomophoneLine({ line, cellSize }: { line: HomophoneToken[]; cellSize: number }) {
   return (
-    <>
-      <span
-        className="inline-block border-b-2 border-gray-400 mr-1 text-center"
-        style={{
-          width: `${cellSize * 0.8}mm`,
-          minWidth: '1.5em',
-        }}
-      >
-        {'　'}
-      </span>
-      {context}
-    </>
+    <div
+      className="whitespace-nowrap"
+      style={{
+        height: `${getHomophoneLineHeight(line, cellSize)}mm`,
+        lineHeight: `${cellSize * HOMOPHONE_LAYOUT.LINE_RATIO}mm`,
+      }}
+    >
+      {line.map((token, index) =>
+        token.kind === 'blank' ? (
+          <span
+            key={index}
+            className="inline-block border-b-2 border-gray-400"
+            style={{
+              width: `${cellSize * HOMOPHONE_LAYOUT.BLANK_RATIO}mm`,
+              margin: `0 ${HOMOPHONE_LAYOUT.BLANK_MARGIN_MM}mm`,
+            }}
+          >
+            {'　'}
+          </span>
+        ) : (
+          <span key={index}>{token.text}</span>
+        ),
+      )}
+    </div>
   );
 }

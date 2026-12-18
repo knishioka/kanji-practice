@@ -22,6 +22,11 @@ import {
   WRITING_MODE_SAFE_WIDTH_MM,
 } from '../constants/print';
 import type { PrintMode, Question, QuestionColumnCount } from '../types';
+import {
+  getHomophoneOptionHeight,
+  getHomophoneOptionLines,
+  type HomophoneToken,
+} from './homophoneLines';
 import { usesKanjiVG } from './kanjiVG';
 import { getSentenceWritingSegments, splitClozeLines } from './sentenceCloze';
 import { getSentencePlainText } from './sentenceRuby';
@@ -38,17 +43,19 @@ export interface LayoutOptions {
   questionColumns?: QuestionColumnCount;
 }
 
-/** 問題を左右2列に並べられるモードか。 */
-export function supportsTwoColumns(mode: PrintMode): boolean {
-  return (QUESTION_COLUMNS.TWO_COLUMN_MODES as readonly PrintMode[]).includes(mode);
+/** 2列にできる最大のマスサイズ(mm)。2列に対応しないモードは undefined。 */
+export function getTwoColumnMaxCellSize(mode: PrintMode): number | undefined {
+  const limits: Partial<Record<PrintMode, number>> = QUESTION_COLUMNS.MAX_CELL_SIZE;
+  return limits[mode];
 }
 
-/** 実際に印刷する列の数。2列に対応しないモードは常に1列。 */
+/** 実際に印刷する列の数。2列に対応しないモードや、マスが大きすぎるときは1列。 */
 export function getQuestionColumnCount(
   mode: PrintMode,
+  cellSize: number,
   requested: QuestionColumnCount = 1,
 ): QuestionColumnCount {
-  return supportsTwoColumns(mode) ? requested : 1;
+  return cellSize <= (getTwoColumnMaxCellSize(mode) ?? 0) ? requested : 1;
 }
 
 /** 問題を並べる1列の幅(mm)。 */
@@ -73,16 +80,6 @@ function getSentenceRowHeight(cellSize: number, practiceRows: number, lines = 1)
 /** 誤字直しの語欄の最小幅（mm）。 */
 export function getConfusableWordColumnWidth(cellSize: number): number {
   return cellSize * CONFUSABLE_LAYOUT.WORD_RATIO * CONFUSABLE_LAYOUT.WORD_COLUMN_CHARS;
-}
-
-/** 同音異字で、選択肢の文脈が何行に折り返されるか。 */
-export function getHomophoneOptionLineCount(contextLength: number, cellSize: number): number {
-  const { FONT_RATIO, INDENT_RATIO, BLANK_CHARS } = QUESTION_HEIGHT.homophone;
-  const charsPerLine = Math.max(
-    1,
-    Math.floor((A4.SAFE_CONTENT_WIDTH_MM - cellSize * INDENT_RATIO) / (cellSize * FONT_RATIO)),
-  );
-  return Math.max(1, Math.ceil((contextLength + BLANK_CHARS) / charsPerLine));
 }
 
 /** 筆順・画数クイズの表示寸法（mm）。 */
@@ -133,9 +130,11 @@ function getSentenceWritingRowHeight(cellSize: number, lines: number): number {
   );
 }
 
-function getHomophoneRowHeight(cellSize: number, optionLines: number): number {
-  const { HEAD_RATIO, OPTION_RATIO, OPTION_EXTRA_MM } = QUESTION_HEIGHT.homophone;
-  return cellSize * HEAD_RATIO + optionLines * (cellSize * OPTION_RATIO + OPTION_EXTRA_MM);
+function getHomophoneRowHeight(cellSize: number, options: readonly HomophoneToken[][][]): number {
+  return options.reduce(
+    (sum, lines) => sum + getHomophoneOptionHeight(lines, cellSize),
+    cellSize * QUESTION_HEIGHT.homophone.HEAD_RATIO,
+  );
 }
 
 /**
@@ -160,7 +159,11 @@ export function getRowHeight(cellSize: number, mode: PrintMode, options?: Layout
         options?.sentencePracticeRows ?? SENTENCE_LAYOUT.MIN_PRACTICE_ROWS,
       );
     case 'homophone':
-      return getHomophoneRowHeight(cellSize, QUESTION_HEIGHT.homophone.MAX_OPTIONS);
+      // 代表値: 選択肢3つ・各1行の場合
+      return getHomophoneRowHeight(
+        cellSize,
+        Array.from({ length: QUESTION_HEIGHT.homophone.MAX_OPTIONS }, () => [[{ kind: 'blank' }]]),
+      );
     case 'sentenceWriting':
       // 代表値: 文が1行に収まる場合
       return getSentenceWritingRowHeight(cellSize, 1);
@@ -205,6 +208,9 @@ export function getQuestionHeight(
   cellSize: number,
   options?: LayoutOptions,
 ): number {
+  const columnWidth = getQuestionColumnWidth(
+    getQuestionColumnCount(mode, cellSize, options?.questionColumns),
+  );
   if (mode === 'sentence') {
     const length = Array.from(getSentencePlainText(question.sentence ?? '')).length;
     return getSentenceRowHeight(
@@ -216,19 +222,19 @@ export function getQuestionHeight(
   if (mode === 'sentenceWriting') {
     return getSentenceWritingRowHeight(
       cellSize,
-      splitClozeLines(getSentenceWritingSegments(question), cellSize).length,
+      splitClozeLines(getSentenceWritingSegments(question), cellSize, columnWidth).length,
     );
   }
   if (mode === 'strokeSteps') {
     return getStrokeStepsRowHeight(cellSize, question.kanji.strokeCount);
   }
   if (mode === 'homophone' && question.homophoneQuestion) {
-    const lines = question.homophoneQuestion.options.reduce(
-      (sum, option) =>
-        sum + getHomophoneOptionLineCount(Array.from(option.context).length, cellSize),
-      0,
+    return getHomophoneRowHeight(
+      cellSize,
+      question.homophoneQuestion.options.map((option) =>
+        getHomophoneOptionLines(option, cellSize, columnWidth),
+      ),
     );
-    return getHomophoneRowHeight(cellSize, lines);
   }
   return getRowHeight(cellSize, mode, options);
 }
@@ -283,7 +289,7 @@ export function createPageLayout(
 ): PageLayout {
   return {
     pageCount: Math.max(1, pageCount),
-    columns: getQuestionColumnCount(mode, options?.questionColumns),
+    columns: getQuestionColumnCount(mode, cellSize, options?.questionColumns),
     capacity: (pageIndex) => getPageContentHeight(pageIndex, options?.titleLines, mode),
     heightOf: (question) => getQuestionHeight(question, mode, cellSize, options),
   };
@@ -311,7 +317,7 @@ export function calculateRowsPerPage(
         getRowHeight(cellSize, mode, options),
     ),
   );
-  return rowsPerColumn * getQuestionColumnCount(mode, options?.questionColumns);
+  return rowsPerColumn * getQuestionColumnCount(mode, cellSize, options?.questionColumns);
 }
 
 /** 問題ページと同じA4安全領域を使う解答一覧の最大行数。 */

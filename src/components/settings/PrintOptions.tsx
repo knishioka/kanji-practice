@@ -1,7 +1,7 @@
 import { CELL_SIZE, PRACTICE_COLUMNS, SENTENCE_LAYOUT } from '../../constants/print';
 import type { GridStyle, ReviewRatio, Settings } from '../../types';
 import { supportsAnswerSheet } from '../../utils/answerSheet';
-import { supportsTwoColumns } from '../../utils/layout';
+import { getQuestionColumnCount, getTwoColumnMaxCellSize } from '../../utils/layout';
 import { supportsReview } from '../../utils/reviewKanji';
 import { gridStyles, modeSettings, questionColumnOptions } from './config';
 
@@ -43,6 +43,13 @@ export function PrintOptions({
   );
   const currentModeSettings = modeSettings[settings.mode];
   const answerSheetSupported = supportsAnswerSheet(settings.mode);
+  const twoColumnMaxCellSize = getTwoColumnMaxCellSize(settings.mode);
+  const twoColumnsAvailable = getQuestionColumnCount(settings.mode, settings.cellSize, 2) === 2;
+  const printedColumns = getQuestionColumnCount(
+    settings.mode,
+    settings.cellSize,
+    settings.questionColumns,
+  );
   const reviewSupported = supportsReview(settings.mode);
 
   return (
@@ -160,8 +167,8 @@ export function PrintOptions({
       )}
 
       {/* 問題の列数 - 2列に収まるモードのみ */}
-      {supportsTwoColumns(settings.mode) && (
-        <fieldset>
+      {twoColumnMaxCellSize !== undefined && (
+        <fieldset disabled={!twoColumnsAvailable}>
           <legend className="section-title">問題の並べ方</legend>
           <div className="grid grid-cols-2 gap-2">
             {questionColumnOptions.map(({ value, label }) => (
@@ -169,18 +176,23 @@ export function PrintOptions({
                 key={value}
                 type="button"
                 onClick={() => onSettingsChange({ questionColumns: value })}
-                aria-pressed={settings.questionColumns === value}
-                className="p-2 rounded-lg text-sm font-medium transition-all"
+                aria-pressed={printedColumns === value}
+                className="p-2 rounded-lg text-sm font-medium transition-all disabled:opacity-60"
                 style={{
-                  background: settings.questionColumns === value ? 'var(--color-primary)' : 'white',
-                  color: settings.questionColumns === value ? 'white' : 'var(--color-text)',
-                  border: `2px solid ${settings.questionColumns === value ? 'var(--color-primary)' : 'var(--color-border)'}`,
+                  background: printedColumns === value ? 'var(--color-primary)' : 'white',
+                  color: printedColumns === value ? 'white' : 'var(--color-text)',
+                  border: `2px solid ${printedColumns === value ? 'var(--color-primary)' : 'var(--color-border)'}`,
                 }}
               >
                 {label}
               </button>
             ))}
           </div>
+          {!twoColumnsAvailable && (
+            <p className="text-xs mt-2" style={{ color: 'var(--color-text-muted)' }}>
+              {twoColumnMaxCellSize}mmより大きいサイズでは、文が細かく折り返すため1列になります。
+            </p>
+          )}
         </fieldset>
       )}
 
