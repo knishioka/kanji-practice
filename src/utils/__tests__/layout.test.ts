@@ -59,13 +59,13 @@ describe('layout utilities', () => {
       ['okurigana', 15, 13],
       ['antonym', 15, 13],
       // 書き順はフッターに出典行が加わり 267 - 22 - 11 = 234mm
-      ['strokeOrder', 15, 12], // max(15, 15) + 3.3 = 18.3 → 12.8
-      ['strokeOrder', 12, 12], // 情報欄3行が最低15mm: 18.3（12 + 3.3 ではない）
-      ['strokeCount', 15, 9], // 15 × 1.37 + 3.3 = 23.85 → 9.98
+      ['strokeOrder', 15, 12], // 15 + 3.2 = 18.2 → 12.9
+      ['strokeOrder', 12, 13], // 情報欄3行が14.8mm: 14.8 + 3.2 = 18.0（12 + 3.2 ではない）→ 13.0
+      ['strokeCount', 15, 10], // 15 × 1.36 + 3.2 = 23.6 → 10.08
       ['readingWriting', 15, 7], // 15 × 2 + 3.8 = 33.8 → 7.04
-      ['homophone', 12, 5], // 12 × (1.5 + 0.8 × 3) = 46.8 → 5.08
-      ['homophone', 15, 4], // 58.5 → 4.07
-      ['homophone', 20, 3], // 78 → 3.05
+      ['homophone', 12, 5], // 12 × 1.4 + 3 × (12 × 0.755 + 0.55) = 45.6 → 5.2
+      ['homophone', 15, 4], // 56.6 → 4.2
+      ['homophone', 20, 3], // 75.0 → 3.2
     ])('%sモード %imm は1枚目に%i問', (mode, cellSize, expected) => {
       expect(calculateRowsPerPage(cellSize, mode)).toBe(expected);
     });
@@ -191,6 +191,37 @@ describe('layout utilities', () => {
       expect(getQuestionHeight(question, 'sentence', 25, { sentencePracticeRows: 2 })).toBeCloseTo(
         25 * (0.3 + 2 * 3) + 9.6,
       );
+    });
+  });
+
+  describe('実測した1問の高さ（問題間の余白を含む）とのずれ', () => {
+    const homophone = (options: number) =>
+      ({
+        homophoneQuestion: {
+          reading: 'カ',
+          options: Array.from({ length: options }, () => ({ kanji: '火', context: '火をけす。' })),
+        },
+      }) as unknown as Question;
+    const plain = {} as Question;
+
+    // 小さすぎると紙からはみ出し、大きすぎるともう1問入る余白が残る
+    it.each<[string, PrintMode, Question, number, number]>([
+      ['画数', 'strokeCount', plain, 12, 19.49],
+      ['画数', 'strokeCount', plain, 15, 23.57],
+      ['画数', 'strokeCount', plain, 25, 37.17],
+      ['書き順', 'strokeOrder', plain, 12, 17.98],
+      ['書き順', 'strokeOrder', plain, 15, 18.17],
+      ['書き順', 'strokeOrder', plain, 25, 28.17],
+      ['同音異字（選択肢2）', 'homophone', homophone(2), 12, 35.91],
+      ['同音異字（選択肢2）', 'homophone', homophone(2), 15, 44.63],
+      ['同音異字（選択肢2）', 'homophone', homophone(2), 25, 73.67],
+      ['同音異字（選択肢3）', 'homophone', homophone(3), 12, 45.5],
+      ['同音異字（選択肢3）', 'homophone', homophone(3), 15, 56.48],
+      ['同音異字（選択肢3）', 'homophone', homophone(3), 25, 93.06],
+    ])('%s: %s は実測以上で、差は0.3mm以内', (_, mode, question, cellSize, measured) => {
+      const estimated = getQuestionHeight(question, mode, cellSize);
+      expect(estimated).toBeGreaterThanOrEqual(measured);
+      expect(estimated - measured).toBeLessThan(0.3);
     });
   });
 

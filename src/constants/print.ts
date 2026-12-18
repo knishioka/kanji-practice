@@ -95,8 +95,8 @@ export const PAGE_LAYOUT = {
 export const QUESTION_HEIGHT = {
   reading: { RATIO: 1, EXTRA_MM: 2.2 },
   singleRow: { RATIO: 1, EXTRA_MM: 3.3 }, // writing / radical / okurigana / antonym
-  strokeOrder: { RATIO: 1, EXTRA_MM: 3.3, MIN_CONTENT_MM: 15 }, // 情報欄3行が最低15mm
-  strokeCount: { RATIO: 1.37, EXTRA_MM: 3.3 },
+  strokeOrder: { RATIO: 1, EXTRA_MM: 3.2, MIN_CONTENT_MM: 14.8 }, // 情報欄3行の実測14.8mm、問題間の余白3.175mm
+  strokeCount: { RATIO: 1.36, EXTRA_MM: 3.2 }, // マス1 + ふりがな0.3×1.2、問題間の余白3.175mm
   readingWriting: { RATIO: 2, EXTRA_MM: 3.8 },
   // 書き順ステップ: ステップ図の行数 × 図 + (行数 - 1) × すき間 + 段の間 + マス c + EXTRA_MM
   strokeSteps: { EXTRA_MM: 3.3 },
@@ -104,10 +104,12 @@ export const QUESTION_HEIGHT = {
   sentenceWriting: { EXTRA_MM: 3.3 },
   // 例文写経: c × (ふりがな 0.3 + 行数 × (お手本1 + 練習N)) + EXTRA_MM
   sentence: { EXTRA_MM: 9.6 },
-  // 同音異字: c × (見出し+余白 HEAD_RATIO + 選択肢の行数 × OPTION_RATIO)
+  // 同音異字: c × HEAD_RATIO（見出し + 余白）+ 選択肢の行数 × (c × OPTION_RATIO + OPTION_EXTRA_MM)
+  // 実測: 見出し 1.395c、選択肢1行 0.755c + 空欄の下線2px（0.53mm）
   homophone: {
-    HEAD_RATIO: 1.5,
-    OPTION_RATIO: 0.8,
+    HEAD_RATIO: 1.4,
+    OPTION_RATIO: 0.755,
+    OPTION_EXTRA_MM: 0.55,
     MAX_OPTIONS: 3,
     FONT_RATIO: 0.45,
     INDENT_RATIO: 0.9,
