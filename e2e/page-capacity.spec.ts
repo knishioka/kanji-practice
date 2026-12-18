@@ -142,6 +142,10 @@ for (const [mode, maxCellSize] of Object.entries(QUESTION_COLUMNS.MAX_CELL_SIZE)
     await page.goto('/');
     await page.evaluate(() => localStorage.clear());
     await page.reload();
+    // 字幅はフォントで変わる（CI の Linux では1文字が約0.6px広い）。広い場合でも列に収まること
+    await page.addStyleTag({
+      content: '[data-testid="question-column"] { letter-spacing: 0.7px; }',
+    });
     // 6年生は例文が長く、折り返しが最も多い
     await page.getByRole('button', { name: '6 6年生 (5級)', exact: true }).click();
     await page.getByTestId(`mode-selector-${mode}`).click();

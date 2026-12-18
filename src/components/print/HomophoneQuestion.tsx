@@ -104,7 +104,14 @@ function HomophoneLine({ line, cellSize }: { line: HomophoneToken[]; cellSize: n
             {'　'}
           </span>
         ) : (
-          <span key={index}>{token.text}</span>
+          // 字幅はフォントで変わるため、折り返しの計算と同じ幅を1文字ずつ確保する
+          <span
+            key={index}
+            className="inline-block"
+            style={{ width: `${cellSize * HOMOPHONE_LAYOUT.FONT_RATIO}mm` }}
+          >
+            {token.text}
+          </span>
         ),
       )}
     </div>
