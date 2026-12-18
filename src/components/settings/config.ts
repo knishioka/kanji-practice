@@ -236,11 +236,11 @@ export const modeSettings: Record<PrintMode, ModeSettingsConfig> = {
     cellSizeLabel: 'マスサイズ',
   },
   antonym: {
-    practiceColumns: false,
+    practiceColumns: true,
     sentencePracticeRows: false,
-    gridStyle: false,
+    gridStyle: true,
     showHint: false,
-    cellSizeLabel: '漢字サイズ',
+    cellSizeLabel: 'マスサイズ',
   },
   strokeOrder: {
     practiceColumns: true,

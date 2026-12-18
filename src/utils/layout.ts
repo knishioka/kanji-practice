@@ -7,6 +7,7 @@ import { MINI_TEST_QUESTION_COUNT } from '../constants/miniTest';
 import {
   A4,
   ANSWER_SHEET_LAYOUT,
+  ANTONYM_LAYOUT,
   CONFUSABLE_LAYOUT,
   MINI_TEST_LAYOUT,
   PAGE_LAYOUT,
@@ -435,7 +436,7 @@ function fitCells(availableWidth: number, cellSize: number): number {
 /**
  * 練習マスを横に並べるモードで、1行に収まる練習マスの最大数。
  * 番号・語の欄・お手本マス・情報欄など、行の固定部分の実際の幅を差し引いて計算する。
- * @param mode - プリントモード（writing / readingWriting / strokeOrder）
+ * @param mode - プリントモード（writing / readingWriting / strokeOrder / strokeSteps / antonym）
  * @param cellSize - マスサイズ (mm)
  * @returns 練習マスの最大数（1以上）
  */
@@ -462,6 +463,18 @@ export function calculateModeMaxPracticeCount(mode: PrintMode, cellSize: number)
         1,
         fitCells(
           width - NUMBER_WIDTH_MM - cellSize - STROKE_ORDER_LAYOUT.INFO_WIDTH_MM - GAP_MM * 3,
+          cellSize,
+        ),
+      );
+    case 'antonym':
+      // 番号 + 【対義語】 + 出題のマス + 記号 + 答えのマス + 練習マス
+      return Math.max(
+        1,
+        fitCells(
+          width -
+            NUMBER_WIDTH_MM -
+            cellSize * (ANTONYM_LAYOUT.LABEL_WIDTH_RATIO + 1 + ANTONYM_LAYOUT.SYMBOL_RATIO + 1) -
+            GAP_MM * 5,
           cellSize,
         ),
       );

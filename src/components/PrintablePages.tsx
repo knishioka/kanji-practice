@@ -263,6 +263,8 @@ export const PrintablePages = forwardRef<HTMLDivElement, Props>(function Printab
             question={question}
             questionNumber={questionNumber}
             cellSize={settings.cellSize}
+            practiceCount={safePracticeCount}
+            gridStyle={settings.gridStyle}
           />
         );
       case 'strokeOrder':

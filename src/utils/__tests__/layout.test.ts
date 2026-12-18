@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   A4,
+  ANTONYM_LAYOUT,
   CELL_SIZE,
   ROW_LAYOUT,
   SENTENCE_LAYOUT,
@@ -513,7 +514,7 @@ describe('calculateModeMaxPracticeCount（1行の幅）', () => {
   const cells = (count: number, cellSize: number) =>
     count * cellSize + Math.max(0, count - 1) * CELL_GAP_MM;
   const rowWidth: Record<
-    'writing' | 'readingWriting' | 'strokeOrder',
+    'writing' | 'readingWriting' | 'strokeOrder' | 'antonym',
     (c: number, n: number) => number
   > = {
     writing: (c, n) => NUMBER_WIDTH_MM + GAP_MM + c * WORD_WIDTH_RATIO + GAP_MM + cells(n + 1, c),
@@ -527,9 +528,21 @@ describe('calculateModeMaxPracticeCount（1行の幅）', () => {
       STROKE_ORDER_LAYOUT.INFO_WIDTH_MM +
       GAP_MM +
       cells(n, c),
+    antonym: (c, n) =>
+      NUMBER_WIDTH_MM +
+      GAP_MM +
+      c * ANTONYM_LAYOUT.LABEL_WIDTH_RATIO +
+      GAP_MM +
+      c +
+      GAP_MM +
+      c * ANTONYM_LAYOUT.SYMBOL_RATIO +
+      GAP_MM +
+      c +
+      GAP_MM +
+      cells(n, c),
   };
 
-  for (const mode of ['writing', 'readingWriting', 'strokeOrder'] as const) {
+  for (const mode of ['writing', 'readingWriting', 'strokeOrder', 'antonym'] as const) {
     it(`${mode}: どのマスサイズでも最大マス数の行が180mmに収まり、1マス増やすとはみ出す`, () => {
       for (let cellSize = CELL_SIZE.MIN; cellSize <= CELL_SIZE.MAX; cellSize++) {
         const max = calculateModeMaxPracticeCount(mode, cellSize);
@@ -544,6 +557,12 @@ describe('calculateModeMaxPracticeCount（1行の幅）', () => {
     expect(calculateModeMaxPracticeCount('strokeOrder', 15)).toBe(7);
     expect(calculateModeMaxPracticeCount('strokeOrder', 12)).toBe(10);
     expect(calculateModeMaxPracticeCount('strokeOrder', 25)).toBe(4);
+  });
+
+  it('対義語・類義語は15mmで6マス、12mmで8マス、25mmで2マス', () => {
+    expect(calculateModeMaxPracticeCount('antonym', 15)).toBe(6);
+    expect(calculateModeMaxPracticeCount('antonym', 12)).toBe(8);
+    expect(calculateModeMaxPracticeCount('antonym', 25)).toBe(2);
   });
 
   it('要求数が上限以下ならそのまま、超えたら上限に丸める', () => {

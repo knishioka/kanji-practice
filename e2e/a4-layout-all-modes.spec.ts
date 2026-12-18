@@ -109,7 +109,13 @@ test.describe('全モードA4レイアウト確認', () => {
 
 test.describe('練習マスを最大にしても右端からはみ出さない', () => {
   // 5年生は長い読み（例: 訓 こころよ.い）を含むため、情報欄の幅が固定されているかも確かめられる
-  for (const mode of ['writing', 'readingWriting', 'strokeOrder', 'strokeSteps'] as const) {
+  for (const mode of [
+    'writing',
+    'readingWriting',
+    'strokeOrder',
+    'strokeSteps',
+    'antonym',
+  ] as const) {
     test(`${modeDetails[mode].name}: マス12/15/25mm × 練習マス最大`, async ({ page }) => {
       await page.goto('/');
       await page.evaluate(() => localStorage.clear());
@@ -136,6 +142,13 @@ test.describe('練習マスを最大にしても右端からはみ出さない',
           }),
         );
         expect(overflow, `cellSize=${cellSize}mm`).toEqual([]);
+        if (mode === 'antonym') {
+          // 設定した数のマスが、どの問題にも同じだけ並ぶ
+          const counts = await page
+            .getByTestId('antonym-practice')
+            .evaluateAll((rows) => rows.map((row) => row.children.length));
+          expect(new Set(counts)).toEqual(new Set([Number(max)]));
+        }
       }
     });
   }
