@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ROW_LAYOUT, STROKE_ORDER_LAYOUT } from '../../constants/print';
+import { QUESTION_HEIGHT, ROW_LAYOUT, STROKE_ORDER_LAYOUT } from '../../constants/print';
 import type { GridStyle, Question } from '../../types';
 import { fetchKanjiVGSvg } from '../../utils/kanjiVG';
 import { WritingCell } from '../WritingGrid';
@@ -128,6 +128,8 @@ export function StrokeOrderQuestion({
         className="shrink-0 overflow-hidden text-gray-600"
         style={{
           width: `${STROKE_ORDER_LAYOUT.INFO_WIDTH_MM}mm`,
+          // ルビの行の高さはフォントで変わるため、見積もりと同じ高さを確保する
+          minHeight: `${QUESTION_HEIGHT.strokeOrder.MIN_CONTENT_MM}mm`,
           fontSize: `${STROKE_ORDER_LAYOUT.INFO_FONT_SIZE_MM}mm`,
           lineHeight: STROKE_ORDER_LAYOUT.INFO_LINE_HEIGHT,
         }}

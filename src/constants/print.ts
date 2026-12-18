@@ -95,7 +95,7 @@ export const PAGE_LAYOUT = {
 export const QUESTION_HEIGHT = {
   reading: { RATIO: 1, EXTRA_MM: 2.2 },
   singleRow: { RATIO: 1, EXTRA_MM: 3.3 }, // writing / radical / okurigana / antonym
-  strokeOrder: { RATIO: 1, EXTRA_MM: 3.2, MIN_CONTENT_MM: 14.8 }, // 情報欄3行の実測14.8mm、問題間の余白3.175mm
+  strokeOrder: { RATIO: 1, EXTRA_MM: 3.2, MIN_CONTENT_MM: 14.8 }, // 情報欄3行の高さ（コンポーネントで確保する）、問題間の余白3.175mm
   strokeCount: { RATIO: 1.36, EXTRA_MM: 3.2 }, // マス1 + ふりがな0.3×1.2、問題間の余白3.175mm
   readingWriting: { RATIO: 2, EXTRA_MM: 3.8 },
   // 書き順ステップ: ステップ図の行数 × 図 + (行数 - 1) × すき間 + 段の間 + マス c + EXTRA_MM
