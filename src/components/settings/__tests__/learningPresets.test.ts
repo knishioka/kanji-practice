@@ -19,6 +19,7 @@ const baseSettings: Settings = {
   cellSize: 25,
   practiceColumns: 3,
   sentencePracticeRows: SENTENCE_LAYOUT.DEFAULT_PRACTICE_ROWS,
+  questionColumns: 2,
   showHint: false,
   showAnswerSheet: false,
   title: 'カスタム設定',
@@ -89,6 +90,7 @@ describe('learning presets', () => {
       pageCount: 1,
       cellSize: 18,
       practiceColumns: 5,
+      questionColumns: 1,
       showHint: false,
       title: '8級 先取りプリント',
     });

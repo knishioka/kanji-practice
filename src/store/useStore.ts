@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import { CELL_SIZE, SENTENCE_LAYOUT } from '../constants/print';
+import { CELL_SIZE, QUESTION_COLUMNS, SENTENCE_LAYOUT } from '../constants/print';
 import type {
   ExcludedKanjiMap,
   FocusKanjiMap,
@@ -70,6 +70,7 @@ const defaultSettings: Settings = {
   cellSize: CELL_SIZE.DEFAULT,
   practiceColumns: calculateRecommendedPracticeColumns(CELL_SIZE.DEFAULT),
   sentencePracticeRows: SENTENCE_LAYOUT.DEFAULT_PRACTICE_ROWS,
+  questionColumns: QUESTION_COLUMNS.DEFAULT,
   showHint: false,
   showAnswerSheet: false,
   title: '漢字練習プリント',
@@ -216,6 +217,8 @@ export const useStore = create<Store>()(
             showAnswerSheet: entry.settings.showAnswerSheet ?? false,
             reviewEnabled: entry.settings.reviewEnabled ?? false,
             reviewRatio: entry.settings.reviewRatio ?? 20,
+            // 列の設定がない履歴は、1列で印刷したもの
+            questionColumns: entry.settings.questionColumns ?? 1,
           },
           generationCounter: state.generationCounter + 1,
         })),
@@ -256,6 +259,8 @@ export const useStore = create<Store>()(
           // v7 → v8: 復習は明示的に有効にした場合のみ混ぜる
           state.settings.reviewEnabled ??= false;
           state.settings.reviewRatio ??= 20;
+          // v9 → v10: 対応モードは2列を初期値にする
+          state.settings.questionColumns ??= QUESTION_COLUMNS.DEFAULT;
         }
         // excludedKanjiがない場合は空オブジェクトを設定
         if (!state?.excludedKanji) {
@@ -273,6 +278,8 @@ export const useStore = create<Store>()(
             showAnswerSheet: entry.settings.showAnswerSheet ?? false,
             reviewEnabled: entry.settings.reviewEnabled ?? false,
             reviewRatio: entry.settings.reviewRatio ?? 20,
+            // 列の設定がない履歴は、1列で印刷したもの
+            questionColumns: entry.settings.questionColumns ?? 1,
           },
         }));
         // v5 → v6: 未選択なら従来どおり学年全体から出題
@@ -283,7 +290,7 @@ export const useStore = create<Store>()(
         state.reviewSchedule ??= {};
         return state;
       },
-      version: 9,
+      version: 10,
     },
   ),
 );

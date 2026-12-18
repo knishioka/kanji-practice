@@ -82,6 +82,14 @@ export const STROKE_ORDER_LAYOUT = {
   TRACING_CELLS: 2, // 練習マスの先頭で薄い字をなぞるマス数
 } as const;
 
+// 問題を左右2列に並べるときの寸法。1列の幅は (180 - 8) / 2 = 86mm
+export const QUESTION_COLUMNS = {
+  DEFAULT: 2,
+  GAP_MM: 8, // 列の間（中央に縦線を引く）
+  // 1問が 86mm に収まるモードだけを2列にする
+  TWO_COLUMN_MODES: ['reading'],
+} as const;
+
 // 問題ページの縦方向の寸法 (mm)。見出し・フッターの CSS（px）から計算し、印刷レイアウトの実測と一致する。
 // 切り上げると、その分だけもう1問入るはずの余白が残る。CSS を変えたらここも合わせる。
 // 1枚目は名前・日付欄のある大きな見出し、2枚目以降は1行の見出しになる。

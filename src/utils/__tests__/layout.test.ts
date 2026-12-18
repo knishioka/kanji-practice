@@ -20,6 +20,8 @@ import {
   calculateSafePracticeCount,
   getConfusableWordColumnWidth,
   getPageContentHeight,
+  getQuestionColumnCount,
+  getQuestionColumnWidth,
   getQuestionHeight,
   getRowHeight,
   getStrokeQuizLayout,
@@ -47,6 +49,33 @@ describe('layout utilities', () => {
   it('誤字直しの語欄はマスサイズに応じて6文字分の幅を確保する', () => {
     expect(getConfusableWordColumnWidth(15)).toBeCloseTo(54);
     expect(getConfusableWordColumnWidth(25)).toBeCloseTo(90);
+  });
+
+  describe('問題の2列化', () => {
+    it('1列の幅は、1列なら180mm、2列なら間の8mmを除いた半分', () => {
+      expect(getQuestionColumnWidth(1)).toBe(180);
+      expect(getQuestionColumnWidth(2)).toBe(86);
+    });
+
+    it('読み練習だけが2列になり、ほかのモードは指定しても1列のまま', () => {
+      expect(getQuestionColumnCount('reading', 2)).toBe(2);
+      expect(getQuestionColumnCount('reading', 1)).toBe(1);
+      expect(getQuestionColumnCount('reading')).toBe(1);
+      expect(getQuestionColumnCount('writing', 2)).toBe(1);
+    });
+
+    it('2列の問題数は1列のちょうど2倍', () => {
+      for (let cellSize = CELL_SIZE.MIN; cellSize <= CELL_SIZE.MAX; cellSize++) {
+        for (const pageIndex of [0, 1]) {
+          const rows = calculateRowsPerPage(cellSize, 'reading', undefined, pageIndex);
+          expect(calculateRowsPerPage(cellSize, 'reading', { questionColumns: 2 }, pageIndex)).toBe(
+            rows * 2,
+          );
+        }
+      }
+      expect(calculateRowsPerPage(15, 'reading', { questionColumns: 2 })).toBe(26);
+      expect(calculateRowsPerPage(15, 'writing', { questionColumns: 2 })).toBe(13);
+    });
   });
 
   describe('calculateRowsPerPage', () => {

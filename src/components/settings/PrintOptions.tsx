@@ -1,8 +1,9 @@
 import { CELL_SIZE, PRACTICE_COLUMNS, SENTENCE_LAYOUT } from '../../constants/print';
 import type { GridStyle, ReviewRatio, Settings } from '../../types';
 import { supportsAnswerSheet } from '../../utils/answerSheet';
+import { supportsTwoColumns } from '../../utils/layout';
 import { supportsReview } from '../../utils/reviewKanji';
-import { gridStyles, modeSettings } from './config';
+import { gridStyles, modeSettings, questionColumnOptions } from './config';
 
 /** 「1枚目 13問・2枚目以降 13問」のように各ページの問題数を説明する。 */
 function describePageQuestionCounts(counts: number[]): string {
@@ -156,6 +157,31 @@ export function PrintOptions({
             <span>{CELL_SIZE.MAX}mm（大きい）</span>
           </div>
         </div>
+      )}
+
+      {/* 問題の列数 - 2列に収まるモードのみ */}
+      {supportsTwoColumns(settings.mode) && (
+        <fieldset>
+          <legend className="section-title">問題の並べ方</legend>
+          <div className="grid grid-cols-2 gap-2">
+            {questionColumnOptions.map(({ value, label }) => (
+              <button
+                key={value}
+                type="button"
+                onClick={() => onSettingsChange({ questionColumns: value })}
+                aria-pressed={settings.questionColumns === value}
+                className="p-2 rounded-lg text-sm font-medium transition-all"
+                style={{
+                  background: settings.questionColumns === value ? 'var(--color-primary)' : 'white',
+                  color: settings.questionColumns === value ? 'white' : 'var(--color-text)',
+                  border: `2px solid ${settings.questionColumns === value ? 'var(--color-primary)' : 'var(--color-border)'}`,
+                }}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </fieldset>
       )}
 
       {/* ガイドライン - 書き練習・例文写経のみ */}

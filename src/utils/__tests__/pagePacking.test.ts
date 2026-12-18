@@ -12,6 +12,7 @@ import {
   packUnitsIntoPages,
   pageSizesLayout,
   singlePageLayout,
+  splitPageIntoColumns,
   summarizePageRepeats,
 } from '../pagePacking';
 import { generateQuestions } from '../questionGenerator';
@@ -75,6 +76,44 @@ describe('packUnitsIntoPages', () => {
     for (const page of pages) {
       expect(page).toHaveLength(11);
       expect(new Set(page).size).toBe(11);
+    }
+  });
+
+  it('2列なら各列を満杯にし、左右の列をまたいでも重複させない', () => {
+    const units = Array.from({ length: 30 }, (_, i) => unit(`k${i}`));
+    const pages = packUnitsIntoPages(units, {
+      ...pageSizesLayout([11, 12], 3),
+      columns: 2,
+      random: true,
+      rng: seededRng(1),
+    });
+    expect(pages.map((page) => page.length)).toEqual([22, 24, 24]);
+    for (const page of pages) expect(new Set(page).size).toBe(page.length);
+  });
+
+  it('高さが違う問題も列からはみ出さず、印刷時に詰めたときと同じ列に分かれる', () => {
+    const heights = new Map(Array.from({ length: 40 }, (_, i) => [`k${i}`, 2 + ((i * 7) % 5)]));
+    const heightOf = (id: string) => heights.get(id) ?? 0;
+    const shortest = Math.min(...heights.values());
+    for (let seed = 1; seed <= 30; seed++) {
+      const pages = packUnitsIntoPages(
+        [...heights.keys()].map((id) => unit(id)),
+        {
+          pageCount: 1,
+          columns: 2,
+          capacity: () => 20,
+          heightOf,
+          random: true,
+          rng: seededRng(seed),
+        },
+      );
+      const columns = splitPageIntoColumns(pages[0], { columns: 2, capacity: 20, heightOf });
+      expect(columns.flat()).toEqual(pages[0]);
+      for (const column of columns) {
+        const used = column.reduce((sum, id) => sum + heightOf(id), 0);
+        expect(used).toBeLessThanOrEqual(20);
+        expect(20 - used).toBeLessThan(shortest);
+      }
     }
   });
 
@@ -265,6 +304,23 @@ describe('全モードの生成結果（ページ単位）', () => {
         const layout = createPageLayout('reading', cellSize, PAGE_COUNT);
         const questions = generateQuestions(grade, 0, true, [], [], undefined, layout);
         for (const page of groupQuestionsByPage(questions, 1)) {
+          expect(new Set(page.map((q) => q.kanji.char)).size).toBe(page.length);
+        }
+      }
+    }
+  });
+
+  it('読み練習の2列は、どの学年・マスサイズでも1列の2倍の問題が重複なしで入る', () => {
+    for (const grade of grades) {
+      for (const cellSize of cellSizes) {
+        const single = createPageLayout('reading', cellSize, 2);
+        const double = createPageLayout('reading', cellSize, 2, { questionColumns: 2 });
+        const pagesOf = (layout: typeof single) =>
+          groupQuestionsByPage(generateQuestions(grade, 0, true, [], [], undefined, layout), 1);
+        const expected = pagesOf(single).map((page) => page.length * 2);
+        const pages = pagesOf(double);
+        expect(pages.map((page) => page.length)).toEqual(expected);
+        for (const page of pages) {
           expect(new Set(page.map((q) => q.kanji.char)).size).toBe(page.length);
         }
       }

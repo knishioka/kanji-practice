@@ -20,9 +20,13 @@ export interface PackUnit<T> {
   variants: readonly T[];
 }
 
-/** ページの数と大きさ。heightOf を省くと1問=1として、capacity を問題数として扱う。 */
+/**
+ * ページの数と大きさ。heightOf を省くと1問=1として、capacity を問題数として扱う。
+ * columns が2以上なら、capacity は1列ぶんの大きさ。左の列から順に埋める。
+ */
 export interface PackLayout<T> {
   pageCount: number;
+  columns?: number;
   capacity: (pageIndex: number) => number;
   heightOf?: (item: T) => number;
 }
@@ -64,6 +68,7 @@ export function packUnitsIntoPages<T>(
   units: readonly PackUnit<T>[],
   {
     pageCount,
+    columns = 1,
     capacity,
     heightOf = () => 1,
     random,
@@ -100,7 +105,9 @@ export function packUnitsIntoPages<T>(
     const placed: string[] = [];
     /** 漢字 → それを使っている単位 id */
     const keyOwners = new Map<string, string>();
+    /** 今の列で使った高さ */
     let used = 0;
+    let column = 0;
 
     const isBlocked = (unit: PackUnit<T>) =>
       unit.keys.some((key) => {
@@ -158,8 +165,14 @@ export function packUnitsIntoPages<T>(
 
     for (;;) {
       const next = pickNext();
-      if (!next) break;
-      take(next);
+      if (next) {
+        take(next);
+        continue;
+      }
+      // この列にはもう入らない。次の列へ移る（同じ漢字を避ける規則はページ全体で続ける）
+      if (items.length === 0 || column + 1 >= columns) break;
+      column++;
+      used = 0;
     }
     // 1問も入らない大きさでも、空のページは作らない
     if (items.length === 0) take(cycle[0] ?? usable[0]);
@@ -168,6 +181,37 @@ export function packUnitsIntoPages<T>(
   }
 
   return pages;
+}
+
+/**
+ * 1ページの問題を、packUnitsIntoPages が詰めたときと同じ列に分ける。
+ * 列に入らなくなった問題から次の列へ送る。入りきらない分は最後の列に残す。
+ */
+export function splitPageIntoColumns<T>(
+  items: readonly T[],
+  {
+    columns,
+    capacity,
+    heightOf,
+  }: { columns: number; capacity: number; heightOf: (item: T) => number },
+): T[][] {
+  const result: T[][] = Array.from({ length: Math.max(1, columns) }, () => []);
+  let column = 0;
+  let used = 0;
+  for (const item of items) {
+    const height = heightOf(item);
+    if (
+      result[column].length > 0 &&
+      used + height > capacity + FIT_EPSILON &&
+      column + 1 < result.length
+    ) {
+      column++;
+      used = 0;
+    }
+    result[column].push(item);
+    used += Math.max(height, FIT_EPSILON);
+  }
+  return result;
 }
 
 /** 問題が紙面に出す・答えとして求める漢字（出題順）。答え合わせの記録や重複判定に使う。 */

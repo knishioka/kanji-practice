@@ -253,6 +253,32 @@ describe('useStore - practice history', () => {
     expect(useStore.getState().settings).toEqual(settings);
   });
 
+  it('列の設定がない保存データは、設定は2列・印刷済みの履歴は1列として読み込む', async () => {
+    useStore.getState().addPracticeHistory(8, ['一']);
+    const { questionColumns: _columns, ...settings } = useStore.getState().settings;
+    const legacyEntry = { ...useStore.getState().practiceHistory[0], settings };
+    localStorage.setItem(
+      'kanji-practice-settings',
+      JSON.stringify({ version: 9, state: { settings, practiceHistory: [legacyEntry] } }),
+    );
+    await useStore.persist.rehydrate();
+    expect(useStore.getState().settings.questionColumns).toBe(2);
+    expect(useStore.getState().practiceHistory[0].settings.questionColumns).toBe(1);
+    useStore.getState().restorePracticeHistory(legacyEntry as PracticeHistoryEntry);
+    expect(useStore.getState().settings.questionColumns).toBe(1);
+  });
+
+  it('保存済みの1列の設定は、移行しても変えない', async () => {
+    useStore.getState().setSettings({ questionColumns: 1 });
+    const { settings } = useStore.getState();
+    localStorage.setItem(
+      'kanji-practice-settings',
+      JSON.stringify({ version: 9, state: { settings } }),
+    );
+    await useStore.persist.rehydrate();
+    expect(useStore.getState().settings.questionColumns).toBe(1);
+  });
+
   it('stores a settings snapshot and trims history to the latest 20 entries', () => {
     useStore.getState().setSettings({ grade: 2, mode: 'reading', pageCount: 2 });
 
@@ -324,7 +350,7 @@ describe('useStore - answer sheet settings', () => {
     useStore.getState().setSettings({ showAnswerSheet: true });
     await useStore.persist.rehydrate();
     expect(useStore.getState().settings.showAnswerSheet).toBe(true);
-    expect(JSON.parse(localStorage.getItem('kanji-practice-settings') || '{}').version).toBe(9);
+    expect(JSON.parse(localStorage.getItem('kanji-practice-settings') || '{}').version).toBe(10);
     useStore.getState().resetSettings();
     expect(useStore.getState().settings.showAnswerSheet).toBe(false);
   });
