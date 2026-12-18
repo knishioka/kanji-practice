@@ -24,7 +24,7 @@ const modeDescriptions: Record<PrintMode, string> = {
   homophone: '同じ読みの漢字を使い分けましょう',
   radical: '漢字の部首を答えましょう',
   okurigana: '正しい送りがなを書きましょう',
-  antonym: '対義語・類義語を答えましょう',
+  antonym: '対義語・類義語を書き、右のマスで練習しましょう',
   readingWriting: '漢字の読み方と書き方を練習しましょう',
   miniTest: '漢検風ミニテスト',
 };

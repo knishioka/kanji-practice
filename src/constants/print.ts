@@ -74,6 +74,13 @@ export const ROW_LAYOUT = {
   INDENT_MM: 5, // 読み書きモード2段目の字下げ
 } as const;
 
+// 対義語・類義語モード: 番号・【対義語】・出題のマス・記号・答えのマス・練習マスを横に並べる
+export const ANTONYM_LAYOUT = {
+  LABEL_FONT_RATIO: 0.35, // 【対義語】の文字の大きさ（マスサイズ比）
+  LABEL_WIDTH_RATIO: 1.75, // 【対義語】の欄の幅（5文字分）
+  SYMBOL_RATIO: 0.5, // ⇔・≒ の大きさと欄の幅
+} as const;
+
 // 書き順モードの情報欄（画数・音訓・例語）。幅と文字サイズを固定し、はみ出しを防ぐ。
 export const STROKE_ORDER_LAYOUT = {
   INFO_WIDTH_MM: 28,
