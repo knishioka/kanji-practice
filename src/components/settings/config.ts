@@ -2,8 +2,8 @@
  * 設定パネルで使用する定数とマッピング
  */
 
-import { CELL_SIZE, SENTENCE_LAYOUT } from '../../constants/print';
-import type { Grade, GridStyle, PrintMode, Settings } from '../../types';
+import { CELL_SIZE, QUESTION_COLUMNS, SENTENCE_LAYOUT } from '../../constants/print';
+import type { Grade, GridStyle, PrintMode, QuestionColumnCount, Settings } from '../../types';
 import { calculateRecommendedPracticeColumns } from '../../utils/layout';
 
 // 学年オプション
@@ -50,6 +50,12 @@ export const gridStyles: { value: GridStyle; label: string }[] = [
   { value: 'none', label: 'ガイドなし' },
 ];
 
+// 問題の列数オプション
+export const questionColumnOptions: { value: QuestionColumnCount; label: string }[] = [
+  { value: 1, label: '1列（少なめ）' },
+  { value: 2, label: '2列（多め）' },
+];
+
 type LearningPresetSettingKey =
   | 'grade'
   | 'mode'
@@ -57,6 +63,7 @@ type LearningPresetSettingKey =
   | 'cellSize'
   | 'practiceColumns'
   | 'sentencePracticeRows'
+  | 'questionColumns'
   | 'showHint'
   | 'title'
   | 'gridStyle';
@@ -82,6 +89,7 @@ function createLearningPresetSettings(
     cellSize: CELL_SIZE.DEFAULT,
     practiceColumns: calculateRecommendedPracticeColumns(CELL_SIZE.DEFAULT),
     sentencePracticeRows: SENTENCE_LAYOUT.DEFAULT_PRACTICE_ROWS,
+    questionColumns: QUESTION_COLUMNS.DEFAULT,
     showHint: false,
     title: '漢字練習プリント',
     gridStyle: 'none',
@@ -129,6 +137,7 @@ export const learningPresets: LearningPreset[] = [
       pageCount: 1,
       cellSize: 18,
       practiceColumns: calculateRecommendedPracticeColumns(18),
+      questionColumns: 1, // 軽めに触れるプリントなので問題を増やさない
       showHint: false,
       title: '8級 先取りプリント',
     }),

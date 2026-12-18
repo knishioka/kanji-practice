@@ -74,17 +74,25 @@ async function measureSheets(page: Page) {
       const box = sheet.getBoundingClientRect();
       const paperBottom = box.bottom - parseFloat(getComputedStyle(sheet).paddingBottom);
       const footer = sheet.lastElementChild?.getBoundingClientRect();
-      const heights = Array.from(sheet.querySelector('.flex-grow')?.children ?? []).map(
-        (question) =>
-          (question.getBoundingClientRect().height +
-            parseFloat(getComputedStyle(question).marginBottom)) /
-          px,
+      const columns = Array.from(sheet.querySelectorAll('[data-testid="question-column"]'));
+      const body = sheet.querySelector('.flex-grow');
+      const groups = (columns.length > 0 ? columns : [body]).map((group) =>
+        Array.from(group?.children ?? []).map((question) => {
+          const rect = question.getBoundingClientRect();
+          const margin = parseFloat(getComputedStyle(question).marginBottom);
+          return { height: (rect.height + margin) / px, bottom: rect.bottom + margin };
+        }),
       );
+      const heights = groups.flat().map((question) => question.height);
+      const bottoms = groups.map((group) => group.at(-1)?.bottom ?? box.top);
       return {
         count: heights.length,
         pageHeightMm: box.height / px,
         // フッターの下に残る余白。負なら紙からはみ出している
         slackMm: (paperBottom - (footer?.bottom ?? 0)) / px,
+        // 最も低い列に残る余白（2列のときだけ slackMm と違う値になりうる）
+        shortestColumnSlackMm:
+          (paperBottom - (footer?.bottom ?? 0) + Math.max(...bottoms) - Math.min(...bottoms)) / px,
         firstMm: heights[0] ?? 0,
         tallestMm: Math.max(...heights),
       };
@@ -115,11 +123,64 @@ for (const mode of modes) {
         expect(Math.abs(sheet.pageHeightMm - 297), where).toBeLessThan(0.5);
         expect(sheet.slackMm, where).toBeGreaterThanOrEqual(-0.5);
         const next = variableHeight.has(mode) ? sheets[index + 1]?.firstMm : sheet.tallestMm;
-        if (next !== undefined) expect(sheet.slackMm, where).toBeLessThan(next);
+        if (next !== undefined) {
+          expect(sheet.shortestColumnSlackMm, where).toBeLessThan(next);
+        }
       }
     }
   });
 }
+
+test('reading: 2列は全マスサイズで列の幅に収まり、左の列から番号が続く', async ({ page }) => {
+  await page.goto('/');
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  await page.getByTestId('mode-selector-reading').click();
+  const slider = page.locator('input[type="range"][min="12"][max="25"]');
+  const columns = page.getByTestId('question-column');
+
+  for (const cellSize of cellSizes) {
+    await slider.fill(cellSize);
+    await expect(columns).toHaveCount(2);
+    await page.emulateMedia({ media: 'print' });
+    const measured = await columns.evaluateAll((elements) =>
+      elements.map((column) => {
+        const box = column.getBoundingClientRect();
+        const inner = Array.from(column.querySelectorAll('*')).map((el) =>
+          el.getBoundingClientRect(),
+        );
+        return {
+          left: box.left,
+          right: box.right,
+          innerLeft: Math.min(...inner.map((rect) => rect.left)),
+          innerRight: Math.max(...inner.map((rect) => rect.right)),
+          numbers: Array.from(column.children).map((row) => Number.parseInt(row.textContent ?? '')),
+        };
+      }),
+    );
+    await page.emulateMedia({ media: 'screen' });
+    const [left, right] = measured;
+    expect(left.right, `${cellSize}mm`).toBeLessThan(right.left);
+    for (const column of measured) {
+      expect(column.innerLeft, `${cellSize}mm`).toBeGreaterThanOrEqual(column.left - 0.5);
+      expect(column.innerRight, `${cellSize}mm`).toBeLessThanOrEqual(column.right + 0.5);
+    }
+    expect(right.numbers).toHaveLength(left.numbers.length);
+    const numbers = [...left.numbers, ...right.numbers];
+    expect(numbers).toEqual(numbers.map((_, index) => index + 1));
+  }
+
+  // 15mm は 13問 × 2列。1列に戻すと半分になり、再読み込みしても保たれる
+  await slider.fill('15');
+  await expect(columns.first().locator('> *')).toHaveCount(13);
+  await page.getByRole('button', { name: '1列（少なめ）' }).click();
+  await expect(columns).toHaveCount(0);
+  await expect(page.locator('.a4-page .flex-grow > *')).toHaveCount(13);
+  await page.reload();
+  await expect(columns).toHaveCount(0);
+  await page.getByTestId('mode-selector-writing').click();
+  await expect(page.getByText('問題の並べ方')).toHaveCount(0);
+});
 
 // 書き順ステップは画数で高さが変わる。1年生の漢字（12画以下）は15mmで図が1行に収まり、1問の高さがそろう。
 test('strokeSteps: 1年生・15mmでは1枚に8問入る', async ({ page }) => {

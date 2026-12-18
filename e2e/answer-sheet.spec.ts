@@ -13,6 +13,9 @@ const answerModes: PrintMode[] = [
   'antonym',
 ];
 
+// 読み練習は2列・15mmで1枚26問。解答は1枚に入りきらず2枚になる
+const READING_ANSWER_PAGES = 2;
+
 test.beforeEach(async ({ page }) => {
   await page.goto('/');
   await page.getByTestId('mode-selector-reading').click();
@@ -24,11 +27,11 @@ test('既定はオフで、オンにしても問題の順序は変わらず再�
   await expect(page.getByTestId('answer-sheet')).toHaveCount(0);
   const before = await page.locator('.a4-page').first().innerText();
   await checkbox.check();
-  await expect(page.getByTestId('answer-sheet')).toHaveCount(1);
+  await expect(page.getByTestId('answer-sheet')).toHaveCount(READING_ANSWER_PAGES);
   expect(await page.locator('.a4-page').first().innerText()).toBe(before);
   await page.reload();
   await expect(page.getByLabel('解答ページをつける')).toBeChecked();
-  await expect(page.getByTestId('answer-sheet')).toHaveCount(1);
+  await expect(page.getByTestId('answer-sheet')).toHaveCount(READING_ANSWER_PAGES);
 });
 
 test('非対応の全モードは無効化して理由を示し、解答ページを出力しない', async ({ page }) => {
@@ -102,6 +105,8 @@ for (const mode of answerModes) {
 }
 
 test('解答のタイトルとスクリーンショット（名前・日付欄なし）', async ({ page }) => {
+  // 1列なら解答は1枚に収まる
+  await page.getByRole('button', { name: '1列（少なめ）' }).click();
   await page.getByLabel('ランダム出題').uncheck();
   await page.getByPlaceholder('漢字練習プリント').fill('読みの確認プリント');
   await page.getByLabel('解答ページをつける').check();
@@ -161,5 +166,5 @@ test('PDF保存とブラウザ印刷のPDFに解答が含まれ、履歴から�
   await page.getByLabel('解答ページをつける').uncheck();
   await page.getByRole('button', { name: '同じ設定で作る' }).first().click();
   await expect(page.getByLabel('解答ページをつける')).toBeChecked();
-  await expect(page.getByTestId('answer-sheet')).toHaveCount(1);
+  await expect(page.getByTestId('answer-sheet')).toHaveCount(READING_ANSWER_PAGES);
 });

@@ -56,6 +56,9 @@ export type GridStyle = 'cross' | 'dots' | 'none';
 
 export type ReviewRatio = 10 | 20 | 30;
 
+// 問題を左右に並べる列の数
+export type QuestionColumnCount = 1 | 2;
+
 // 設定
 export interface Settings {
   grade: Grade;
@@ -69,6 +72,8 @@ export interface Settings {
   practiceColumns: number;
   // 例文写経モードの練習行数（同じ例文を縦に何回写すか）
   sentencePracticeRows: number;
+  // 問題を並べる列の数（2列に対応するモードだけで使う）
+  questionColumns: QuestionColumnCount;
   showHint: boolean;
   showAnswerSheet: boolean;
   title: string;

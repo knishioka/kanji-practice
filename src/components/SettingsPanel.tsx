@@ -95,42 +95,32 @@ export function SettingsPanel() {
   // タイトルの行数（1枚目の見出しの高さに効く。文字を打つたびに作り直さないよう行数だけを見る）
   const titleLines = getTitleLineCount(settings.title);
 
+  const layoutOptions = useMemo(
+    () => ({
+      sentencePracticeRows: settings.sentencePracticeRows,
+      questionColumns: settings.questionColumns,
+      titleLines,
+    }),
+    [settings.sentencePracticeRows, settings.questionColumns, titleLines],
+  );
+
   // ページの数と大きさ。問題は1問ずつの高さで、各ページに入るだけ詰める
   const pageLayout = useMemo(
-    () =>
-      createPageLayout(settings.mode, settings.cellSize, settings.pageCount, {
-        sentencePracticeRows: settings.sentencePracticeRows,
-        titleLines,
-      }),
-    [
-      settings.mode,
-      settings.cellSize,
-      settings.pageCount,
-      settings.sentencePracticeRows,
-      titleLines,
-    ],
+    () => createPageLayout(settings.mode, settings.cellSize, settings.pageCount, layoutOptions),
+    [settings.mode, settings.cellSize, settings.pageCount, layoutOptions],
   );
 
   // 1ページあたりの問題数の目安（1枚目）。復習枠の割合計算にも使う
   const rowsPerPage = useMemo(
-    () =>
-      calculateRowsPerPage(settings.cellSize, settings.mode, {
-        sentencePracticeRows: settings.sentencePracticeRows,
-        titleLines,
-      }),
-    [settings.cellSize, settings.mode, settings.sentencePracticeRows, titleLines],
+    () => calculateRowsPerPage(settings.cellSize, settings.mode, layoutOptions),
+    [settings.cellSize, settings.mode, layoutOptions],
   );
   const estimatedTotal =
     settings.mode === 'miniTest'
       ? rowsPerPage
       : rowsPerPage +
         (settings.pageCount - 1) *
-          calculateRowsPerPage(
-            settings.cellSize,
-            settings.mode,
-            { sentencePracticeRows: settings.sentencePracticeRows },
-            1,
-          );
+          calculateRowsPerPage(settings.cellSize, settings.mode, layoutOptions, 1);
 
   // 生成後の各ページの問題数
   const pages = useMemo(

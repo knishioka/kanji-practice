@@ -8,8 +8,10 @@ import {
   calculateMaxOkuriganaCells,
   calculateModePracticeCount,
   calculateRowsPerPage,
+  createPageLayout,
+  getTitleLineCount,
 } from '../utils/layout';
-import { groupQuestionsByPage } from '../utils/pagePacking';
+import { groupQuestionsByPage, splitPageIntoColumns } from '../utils/pagePacking';
 import {
   AntonymQuestion,
   HomophoneQuestion,
@@ -27,6 +29,7 @@ import {
 import { AnswerSheet } from './print/AnswerSheet';
 import { ConfusableQuestion } from './print/ConfusableQuestion';
 import { MiniTestPage } from './print/MiniTestPage';
+import { QuestionColumns } from './print/QuestionColumns';
 import { SentenceWritingQuestion } from './print/SentenceWritingQuestion';
 import { StrokeQuizQuestion } from './print/StrokeQuizQuestion';
 import { StrokeStepsQuestion } from './print/StrokeStepsQuestion';
@@ -87,12 +90,22 @@ export const PrintablePages = forwardRef<HTMLDivElement, Props>(function Printab
     day: 'numeric',
   });
 
+  const layoutOptions = useMemo(
+    () => ({
+      sentencePracticeRows: settings.sentencePracticeRows,
+      questionColumns: settings.questionColumns,
+      titleLines: getTitleLineCount(settings.title),
+    }),
+    [settings.sentencePracticeRows, settings.questionColumns, settings.title],
+  );
   const rowsPerPage = useMemo(
-    () =>
-      calculateRowsPerPage(settings.cellSize, settings.mode, {
-        sentencePracticeRows: settings.sentencePracticeRows,
-      }),
-    [settings.cellSize, settings.mode, settings.sentencePracticeRows],
+    () => calculateRowsPerPage(settings.cellSize, settings.mode, layoutOptions),
+    [settings.cellSize, settings.mode, layoutOptions],
+  );
+  // 問題を列に分けるための寸法（生成時と同じ計算）
+  const pageLayout = useMemo(
+    () => createPageLayout(settings.mode, settings.cellSize, settings.pageCount, layoutOptions),
+    [settings.mode, settings.cellSize, settings.pageCount, layoutOptions],
   );
 
   // 生成時に高さで決めたページごとに分ける
@@ -317,6 +330,23 @@ export const PrintablePages = forwardRef<HTMLDivElement, Props>(function Printab
     }
   };
 
+  const renderPage = (pageQuestions: Question[], pageIndex: number) => {
+    const rendered = pageQuestions.map((question, index) =>
+      renderQuestion(question, index, pageIndex),
+    );
+    if (pageLayout.columns === 1) return rendered;
+    // 左の列を上から下、続けて右の列の順に並べる
+    const columns = splitPageIntoColumns(
+      pageQuestions.map((question, index) => ({ question, index })),
+      {
+        columns: pageLayout.columns,
+        capacity: pageLayout.capacity(pageIndex),
+        heightOf: ({ question }) => pageLayout.heightOf(question),
+      },
+    ).map((column) => column.map(({ index }) => rendered[index]));
+    return <QuestionColumns left={columns[0]} right={columns[1]} />;
+  };
+
   return (
     <div ref={ref}>
       {pages.map((pageQuestions, pageIndex) => (
@@ -335,9 +365,7 @@ export const PrintablePages = forwardRef<HTMLDivElement, Props>(function Printab
             dateLabel={settings.dateLabel}
           />
 
-          <div className="flex-grow">
-            {pageQuestions.map((question, index) => renderQuestion(question, index, pageIndex))}
-          </div>
+          <div className="flex-grow">{renderPage(pageQuestions, pageIndex)}</div>
 
           <PageFooter
             grade={settings.grade}

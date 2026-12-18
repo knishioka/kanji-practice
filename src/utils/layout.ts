@@ -11,6 +11,7 @@ import {
   MINI_TEST_LAYOUT,
   PAGE_LAYOUT,
   PRACTICE_COLUMNS,
+  QUESTION_COLUMNS,
   QUESTION_HEIGHT,
   ROW_LAYOUT,
   SENTENCE_LAYOUT,
@@ -20,7 +21,7 @@ import {
   STROKE_STEPS_LAYOUT,
   WRITING_MODE_SAFE_WIDTH_MM,
 } from '../constants/print';
-import type { PrintMode, Question } from '../types';
+import type { PrintMode, Question, QuestionColumnCount } from '../types';
 import { usesKanjiVG } from './kanjiVG';
 import { getSentenceWritingSegments, splitClozeLines } from './sentenceCloze';
 import { getSentencePlainText } from './sentenceRuby';
@@ -33,6 +34,26 @@ import { pxToMm } from './units';
 export interface LayoutOptions {
   /** 例文写経モードの練習行数（省略時は1で現状互換） */
   sentencePracticeRows?: number;
+  /** 問題を並べる列の数（省略時は1。2列に対応しないモードでは無視する） */
+  questionColumns?: QuestionColumnCount;
+}
+
+/** 問題を左右2列に並べられるモードか。 */
+export function supportsTwoColumns(mode: PrintMode): boolean {
+  return (QUESTION_COLUMNS.TWO_COLUMN_MODES as readonly PrintMode[]).includes(mode);
+}
+
+/** 実際に印刷する列の数。2列に対応しないモードは常に1列。 */
+export function getQuestionColumnCount(
+  mode: PrintMode,
+  requested: QuestionColumnCount = 1,
+): QuestionColumnCount {
+  return supportsTwoColumns(mode) ? requested : 1;
+}
+
+/** 問題を並べる1列の幅(mm)。 */
+export function getQuestionColumnWidth(columns: QuestionColumnCount): number {
+  return (A4.SAFE_CONTENT_WIDTH_MM - (columns - 1) * QUESTION_COLUMNS.GAP_MM) / columns;
 }
 
 /** 例文写経で、文が何行に折り返されるか（1行のマス数 = 安全幅 ÷ マスサイズ）。 */
@@ -247,6 +268,9 @@ export function getPageContentHeight(pageIndex: number, titleLines = 1, mode?: P
 /** 問題をページに詰めるための寸法（ページ数・各ページの高さ・1問の高さ）。 */
 export interface PageLayout {
   pageCount: number;
+  /** 1ページの列の数 */
+  columns: QuestionColumnCount;
+  /** 1列の高さ(mm) */
   capacity: (pageIndex: number) => number;
   heightOf: (question: Question) => number;
 }
@@ -259,6 +283,7 @@ export function createPageLayout(
 ): PageLayout {
   return {
     pageCount: Math.max(1, pageCount),
+    columns: getQuestionColumnCount(mode, options?.questionColumns),
     capacity: (pageIndex) => getPageContentHeight(pageIndex, options?.titleLines, mode),
     heightOf: (question) => getQuestionHeight(question, mode, cellSize, options),
   };
@@ -279,13 +304,14 @@ export function calculateRowsPerPage(
   pageIndex = 0,
 ): number {
   if (mode === 'miniTest') return MINI_TEST_QUESTION_COUNT;
-  return Math.max(
+  const rowsPerColumn = Math.max(
     1,
     Math.floor(
       getPageContentHeight(pageIndex, options?.titleLines, mode) /
         getRowHeight(cellSize, mode, options),
     ),
   );
+  return rowsPerColumn * getQuestionColumnCount(mode, options?.questionColumns);
 }
 
 /** 問題ページと同じA4安全領域を使う解答一覧の最大行数。 */

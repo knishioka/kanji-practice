@@ -15,6 +15,7 @@ const settings: Settings = {
   cellSize: 15,
   practiceColumns: 6,
   sentencePracticeRows: 2,
+  questionColumns: 2,
   showHint: false,
   showAnswerSheet: false,
   title: '練習',
