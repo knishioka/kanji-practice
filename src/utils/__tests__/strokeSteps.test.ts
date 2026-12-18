@@ -45,13 +45,13 @@ describe('書き順ステップのレイアウト', () => {
     expect(getStrokeStepLineCount(13, 20)).toBe(2);
   });
 
-  it('1問の高さは折り返し行数で決まり、実測（15mm・1行 28.7mm、20mm・2行 49.2mm）以上', () => {
+  it('1問の高さは折り返し行数で決まり、実測（15mm・1行 28.67mm、20mm・2行 49.17mm）以上', () => {
     const question = (strokeCount: number) => ({ kanji: { strokeCount } }) as Question;
-    // 1行: 9 + 1.5 + 15 + 3.3。2行: 2 × 12 + 0.5（行の間のすき間は1つ）+ 1.5 + 20 + 3.3
-    expect(getQuestionHeight(question(8), 'strokeSteps', 15)).toBeCloseTo(28.8);
-    expect(getQuestionHeight(question(16), 'strokeSteps', 20)).toBeCloseTo(49.3);
-    expect(getQuestionHeight(question(8), 'strokeSteps', 15)).toBeGreaterThanOrEqual(28.7);
-    expect(getQuestionHeight(question(16), 'strokeSteps', 20)).toBeGreaterThanOrEqual(49.2);
+    // 1行: 9 + 1.5 + 15 + 3.175。2行: 2 × 12 + 0.5（行の間のすき間は1つ）+ 1.5 + 20 + 3.175
+    expect(getQuestionHeight(question(8), 'strokeSteps', 15)).toBeCloseTo(28.675);
+    expect(getQuestionHeight(question(16), 'strokeSteps', 20)).toBeCloseTo(49.175);
+    expect(getQuestionHeight(question(8), 'strokeSteps', 15)).toBeGreaterThanOrEqual(28.67);
+    expect(getQuestionHeight(question(16), 'strokeSteps', 20)).toBeGreaterThanOrEqual(49.17);
   });
 
   it('15mm で図が1行の問題は1枚目に8問入る', () => {

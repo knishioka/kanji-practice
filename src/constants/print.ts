@@ -1,3 +1,5 @@
+import { pxToMm } from '../utils/units';
+
 /**
  * A4印刷に関する定数
  * 全てのレイアウト計算で使用される中央管理された値
@@ -80,36 +82,39 @@ export const STROKE_ORDER_LAYOUT = {
   TRACING_CELLS: 2, // 練習マスの先頭で薄い字をなぞるマス数
 } as const;
 
-// 問題ページの縦方向の寸法 (mm)。Chromium の印刷レイアウトで実測した値に余裕を足したもの。
+// 問題ページの縦方向の寸法 (mm)。見出し・フッターの CSS（px）から計算し、印刷レイアウトの実測と一致する。
+// 切り上げると、その分だけもう1問入るはずの余白が残る。CSS を変えたらここも合わせる。
 // 1枚目は名前・日付欄のある大きな見出し、2枚目以降は1行の見出しになる。
 export const PAGE_LAYOUT = {
-  FIRST_HEADER_HEIGHT_MM: 22, // 実測 21.4mm（タイトル1行）
-  NEXT_HEADER_HEIGHT_MM: 9, // 実測 8.5mm
-  FOOTER_HEIGHT_MM: 7, // 実測 6.4mm
-  STROKE_ORDER_FOOTER_HEIGHT_MM: 11, // 書き順はデータ出典（KanjiVG）の行が加わる。実測 10.6mm
+  FIRST_HEADER_HEIGHT_MM: pxToMm(81), // タイトル28 + 説明4+20 + 下線まで12 + 下線1 + 余白16
+  NEXT_HEADER_HEIGHT_MM: pxToMm(32), // 1行20 + 余白12
+  FOOTER_HEIGHT_MM: pxToMm(24), // 余白8 + 1行16
+  STROKE_ORDER_FOOTER_HEIGHT_MM: pxToMm(40), // 書き順はデータ出典（KanjiVG）の行が加わる（余白4 + 1行12）
   TITLE_CHARS_PER_LINE: 26, // 見出しのタイトル1行に入る全角文字数（名前欄の幅を除く）
-  TITLE_LINE_HEIGHT_MM: 7.5,
+  TITLE_LINE_HEIGHT_MM: pxToMm(28),
 } as const;
 
-// 1問の高さ (mm) = マスサイズ c × RATIO + EXTRA_MM（問題間の余白を含む実測値）
+// 1問の高さ (mm) = マスサイズ c × RATIO + EXTRA_MM（問題間の余白を含む）
+// EXTRA_MM は各コンポーネントの余白（px）の合計。切り上げず、印刷レイアウトの実測と一致させる
 export const QUESTION_HEIGHT = {
-  reading: { RATIO: 1, EXTRA_MM: 2.2 },
-  singleRow: { RATIO: 1, EXTRA_MM: 3.3 }, // writing / radical / okurigana / antonym
-  strokeOrder: { RATIO: 1, EXTRA_MM: 3.2, MIN_CONTENT_MM: 14.8 }, // 情報欄3行の高さ（コンポーネントで確保する）、問題間の余白3.175mm
-  strokeCount: { RATIO: 1.36, EXTRA_MM: 3.2 }, // マス1 + ふりがな0.3×1.2、問題間の余白3.175mm
-  readingWriting: { RATIO: 2, EXTRA_MM: 3.8 },
+  reading: { RATIO: 1, EXTRA_MM: pxToMm(8) },
+  singleRow: { RATIO: 1, EXTRA_MM: pxToMm(12) }, // writing / radical / okurigana / antonym
+  strokeOrder: { RATIO: 1, EXTRA_MM: pxToMm(12), MIN_CONTENT_MM: 14.8 }, // 情報欄3行の高さ（コンポーネントで確保する）
+  strokeCount: { RATIO: 1.36, EXTRA_MM: pxToMm(12) }, // マス1 + ふりがな0.3×1.2
+  readingWriting: { RATIO: 2, EXTRA_MM: pxToMm(14) }, // 段の間4 + 書きの行の下4 + 問題間6
   // 書き順ステップ: ステップ図の行数 × 図 + (行数 - 1) × すき間 + 段の間 + マス c + EXTRA_MM
-  strokeSteps: { EXTRA_MM: 3.3 },
+  strokeSteps: { EXTRA_MM: pxToMm(12) },
   // 文の書き取り: 行数 × c × (ふりがなの段 + 空欄のマス) + 行間 + EXTRA_MM
-  sentenceWriting: { EXTRA_MM: 3.3 },
+  sentenceWriting: { EXTRA_MM: pxToMm(12) },
   // 例文写経: c × (ふりがな 0.3 + 行数 × (お手本1 + 練習N)) + EXTRA_MM
-  sentence: { EXTRA_MM: 9.6 },
+  sentence: { EXTRA_MM: pxToMm(36) }, // 番号20 + 余白4 + お手本の下4 + 問題間8
   // 同音異字: c × HEAD_RATIO（見出し + 余白）+ 選択肢の行数 × (c × OPTION_RATIO + OPTION_EXTRA_MM)
-  // 実測: 見出し 1.395c、選択肢1行 0.755c + 空欄の下線2px（0.53mm）
+  // 見出し: 文字0.55×1.5 + 内側の余白0.2 + 下の余白0.15 + 問題間0.3 - 最後の選択肢の余白0.08（相殺）
+  // 選択肢1行: 文字0.45×1.5 + 余白0.08 + 空欄の下線2px
   homophone: {
-    HEAD_RATIO: 1.4,
+    HEAD_RATIO: 1.395,
     OPTION_RATIO: 0.755,
-    OPTION_EXTRA_MM: 0.55,
+    OPTION_EXTRA_MM: pxToMm(2),
     MAX_OPTIONS: 3,
     FONT_RATIO: 0.45,
     INDENT_RATIO: 0.9,

@@ -50,28 +50,47 @@ describe('layout utilities', () => {
   });
 
   describe('calculateRowsPerPage', () => {
-    // 1枚目で問題を並べられる高さ: 267 - 見出し22 - フッター7 = 238mm（印刷レイアウトの実測値に余裕を足したもの）
+    // 1枚目で問題を並べられる高さ: 267 - 見出し21.43 - フッター6.35 = 239.22mm
     it.each<[PrintMode, number, number]>([
       // [モード, マスサイズ, 1枚目の問題数]  1問の高さ(mm)
-      ['writing', 15, 13], // 15 + 3.3 = 18.3 → 238 / 18.3 = 13.0
-      ['reading', 15, 13], // 15 + 2.2 = 17.2 → 13.8
+      ['writing', 15, 13], // 15 + 3.175 → 239.22 / 18.175 = 13.2
+      ['reading', 15, 13], // 15 + 2.117 → 13.97
       ['radical', 15, 13],
       ['okurigana', 15, 13],
       ['antonym', 15, 13],
-      // 書き順はフッターに出典行が加わり 267 - 22 - 11 = 234mm
-      ['strokeOrder', 15, 12], // 15 + 3.2 = 18.2 → 12.9
-      ['strokeOrder', 12, 13], // 情報欄3行が14.8mm: 14.8 + 3.2 = 18.0（12 + 3.2 ではない）→ 13.0
-      ['strokeCount', 15, 10], // 15 × 1.36 + 3.2 = 23.6 → 10.08
-      ['readingWriting', 15, 7], // 15 × 2 + 3.8 = 33.8 → 7.04
-      ['homophone', 12, 5], // 12 × 1.4 + 3 × (12 × 0.755 + 0.55) = 45.6 → 5.2
-      ['homophone', 15, 4], // 56.6 → 4.2
-      ['homophone', 20, 3], // 75.0 → 3.2
+      // 書き順はフッターに出典行が加わり 267 - 21.43 - 10.58 = 234.99mm
+      ['strokeOrder', 15, 12], // 15 + 3.175 → 12.9
+      ['strokeOrder', 12, 13], // 情報欄3行が14.8mm: 14.8 + 3.175（12 + 3.175 ではない）→ 13.1
+      ['strokeCount', 15, 10], // 15 × 1.36 + 3.175 = 23.575 → 10.1
+      ['readingWriting', 15, 7], // 15 × 2 + 3.704 → 7.1
+      ['homophone', 12, 5], // 12 × 1.395 + 3 × (12 × 0.755 + 0.529) = 45.5 → 5.3
+      ['homophone', 15, 4], // 56.5 → 4.2
+      ['homophone', 20, 3], // 74.8 → 3.2
+      // 1ページ分の端数を切り上げると1問減るサイズ
+      ['readingWriting', 13, 8], // 29.704 → 8.05
+      ['readingWriting', 18, 6], // 39.704 → 6.03
+      ['readingWriting', 22, 5], // 47.704 → 5.01
+      ['sentenceWriting', 18, 9], // 18 × 1.3 + 3.175 = 26.575 → 9.002
+      ['strokeQuiz', 18, 11], // 234.99 / 21.175 = 11.1
+      ['strokeSteps', 18, 7], // 33.475 → 7.02
     ])('%sモード %imm は1枚目に%i問', (mode, cellSize, expected) => {
       expect(calculateRowsPerPage(cellSize, mode)).toBe(expected);
     });
 
-    it('2枚目以降は見出しが小さい（9mm）ぶん多く入る', () => {
-      // 267 - 9 - 7 = 251mm → 書き練習 15mm は 251 / 18.3 = 13.7 → 13問、12mm は 251 / 15.3 = 16.4 → 16問
+    it.each<[PrintMode, number, number]>([
+      ['reading', 23, 10], // 252.18 / 25.117 = 10.04
+      ['writing', 22, 10], // 252.18 / 25.175 = 10.02
+      ['confusable', 22, 10],
+      ['radical', 22, 10],
+      ['okurigana', 22, 10],
+      ['antonym', 22, 10],
+      ['sentenceWriting', 19, 9], // 27.875 → 9.05
+    ])('%sモード %imm は2枚目に%i問', (mode, cellSize, expected) => {
+      expect(calculateRowsPerPage(cellSize, mode, undefined, 1)).toBe(expected);
+    });
+
+    it('2枚目以降は見出しが小さい（8.47mm）ぶん多く入る', () => {
+      // 267 - 8.47 - 6.35 = 252.18mm → 書き練習 12mm は 252.18 / 15.175 = 16.6 → 16問
       expect(calculateRowsPerPage(12, 'writing')).toBe(15);
       expect(calculateRowsPerPage(12, 'writing', undefined, 1)).toBe(16);
     });
@@ -81,17 +100,17 @@ describe('layout utilities', () => {
     });
 
     it('should calculate fewer rows for sentence mode', () => {
-      // cellSize 15mm × 2.3 + 9.6mm = 44.1mm per row（ふりがなパディング含む）
-      // 238 / 44.1 = 5.39 → 5 rows（options を省略すると N=1 で計算される）
+      // cellSize 15mm × 2.3 + 9.525mm = 44.025mm per row（ふりがなパディング含む）
+      // 239.22 / 44.025 = 5.43 → 5 rows（options を省略すると N=1 で計算される）
       expect(calculateRowsPerPage(15, 'sentence')).toBe(5);
     });
 
     it.each<[number, number, number]>([
-      // [マスサイズ, 練習行数, 問題数]  15 × (1.3 + N) + 9.6
-      [15, 2, 4], // 59.1mm → 4.03
-      [15, 3, 3], // 74.1mm → 3.2
-      [12, 3, 3], // 61.2mm → 3.89
-      [25, 3, 2], // 117.1mm → 2.03
+      // [マスサイズ, 練習行数, 問題数]  15 × (1.3 + N) + 9.525
+      [15, 2, 4], // 59.025mm → 4.05
+      [15, 3, 3], // 74.025mm → 3.2
+      [12, 3, 3], // 61.125mm → 3.9
+      [25, 3, 2], // 117.025mm → 2.04
     ])('sentenceモード cellSize=%i × practiceRows=%i で%i問/ページ', (cellSize, rows, expected) => {
       expect(calculateRowsPerPage(cellSize, 'sentence', { sentencePracticeRows: rows })).toBe(
         expected,
@@ -170,26 +189,26 @@ describe('layout utilities', () => {
 
   describe('getRowHeight (sentence + practiceRows)', () => {
     it('optionsを省略した場合は N=1', () => {
-      // cellSize 15 × 2.3 + 9.6 = 44.1mm
-      expect(getRowHeight(15, 'sentence')).toBeCloseTo(44.1);
+      // cellSize 15 × 2.3 + 9.525 = 44.025mm
+      expect(getRowHeight(15, 'sentence')).toBeCloseTo(44.025);
     });
 
-    it('practiceRows=1 で 44.1mm (cellSize=15)', () => {
-      expect(getRowHeight(15, 'sentence', { sentencePracticeRows: 1 })).toBeCloseTo(44.1);
+    it('practiceRows=1 で 44.025mm (cellSize=15)', () => {
+      expect(getRowHeight(15, 'sentence', { sentencePracticeRows: 1 })).toBeCloseTo(44.025);
     });
 
-    it('practiceRows=2 で 59.1mm (cellSize=15)', () => {
-      expect(getRowHeight(15, 'sentence', { sentencePracticeRows: 2 })).toBeCloseTo(59.1);
+    it('practiceRows=2 で 59.025mm (cellSize=15)', () => {
+      expect(getRowHeight(15, 'sentence', { sentencePracticeRows: 2 })).toBeCloseTo(59.025);
     });
 
-    it('practiceRows=3 で 74.1mm (cellSize=15)', () => {
-      expect(getRowHeight(15, 'sentence', { sentencePracticeRows: 3 })).toBeCloseTo(74.1);
+    it('practiceRows=3 で 74.025mm (cellSize=15)', () => {
+      expect(getRowHeight(15, 'sentence', { sentencePracticeRows: 3 })).toBeCloseTo(74.025);
     });
 
     it('文が2行に折り返すと、お手本行と練習行が2倍になる (実測 25mm × N=2: 167mm)', () => {
       const question = { sentence: 'あいうえおかきくけこ。' } as Question; // 11字 > 25mm の1行7マス
       expect(getQuestionHeight(question, 'sentence', 25, { sentencePracticeRows: 2 })).toBeCloseTo(
-        25 * (0.3 + 2 * 3) + 9.6,
+        25 * (0.3 + 2 * 3) + 9.525,
       );
     });
   });
@@ -203,13 +222,22 @@ describe('layout utilities', () => {
         },
       }) as unknown as Question;
     const plain = {} as Question;
+    const oneLine = {
+      kanji: { char: '山' },
+      reading: 'やま',
+      example: { word: '山', reading: 'やま' },
+    } as Question;
 
     // 小さすぎると紙からはみ出し、大きすぎるともう1問入る余白が残る
     it.each<[string, PrintMode, Question, number, number]>([
+      ['読み', 'reading', plain, 23, 25.115],
+      ['書き', 'writing', plain, 22, 25.173],
+      ['読み書き', 'readingWriting', plain, 22, 47.699],
+      ['文の書き取り', 'sentenceWriting', oneLine, 18, 26.57],
       ['画数', 'strokeCount', plain, 12, 19.49],
       ['画数', 'strokeCount', plain, 15, 23.57],
       ['画数', 'strokeCount', plain, 25, 37.17],
-      ['書き順', 'strokeOrder', plain, 12, 17.98],
+      ['書き順', 'strokeOrder', plain, 12, 17.97],
       ['書き順', 'strokeOrder', plain, 15, 18.17],
       ['書き順', 'strokeOrder', plain, 25, 28.17],
       ['同音異字（選択肢2）', 'homophone', homophone(2), 12, 35.91],
@@ -218,11 +246,17 @@ describe('layout utilities', () => {
       ['同音異字（選択肢3）', 'homophone', homophone(3), 12, 45.5],
       ['同音異字（選択肢3）', 'homophone', homophone(3), 15, 56.48],
       ['同音異字（選択肢3）', 'homophone', homophone(3), 25, 93.06],
-    ])('%s: %s は実測以上で、差は0.3mm以内', (_, mode, question, cellSize, measured) => {
+    ])('%s: %s は実測以上で、差は0.05mm以内', (_, mode, question, cellSize, measured) => {
       const estimated = getQuestionHeight(question, mode, cellSize);
       expect(estimated).toBeGreaterThanOrEqual(measured);
-      expect(estimated - measured).toBeLessThan(0.3);
+      expect(estimated - measured).toBeLessThan(0.05);
     });
+  });
+
+  it('例文写経（12mm・練習2行）は実測 49.113mm 以上で、差は0.05mm以内', () => {
+    const estimated = getRowHeight(12, 'sentence', { sentencePracticeRows: 2 });
+    expect(estimated).toBeGreaterThanOrEqual(49.113);
+    expect(estimated - 49.113).toBeLessThan(0.05);
   });
 
   describe('calculateMaxSentencePracticeRows', () => {

@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
+import { CELL_SIZE } from '../src/constants/print';
 import { allKanji } from '../src/data/kanji';
 import type { PrintMode } from '../src/types';
 
@@ -26,6 +27,10 @@ const variableHeight = new Set<PrintMode>([
   'strokeSteps',
   'sentenceWriting',
 ]);
+// 端数の積み重ねは特定のマスサイズでだけ問題になるので、選べるサイズをすべて確かめる
+const cellSizes = Array.from({ length: CELL_SIZE.MAX - CELL_SIZE.MIN + 1 }, (_, i) =>
+  String(CELL_SIZE.MIN + i),
+);
 const usesStrokeData = new Set<PrintMode>(['strokeOrder', 'strokeSteps', 'strokeQuiz']);
 
 const strokeCounts = new Map(allKanji.map((kanji) => [kanji.char, kanji.strokeCount]));
@@ -90,7 +95,7 @@ async function measureSheets(page: Page) {
 }
 
 for (const mode of modes) {
-  test(`${mode}: 2枚とも紙面に収まり、余白を残さない（12/15/20/25mm）`, async ({ page }) => {
+  test(`${mode}: 2枚とも紙面に収まり、余白を残さない（全マスサイズ）`, async ({ page }) => {
     await page.goto('/');
     await page.evaluate(() => localStorage.clear());
     await page.reload();
@@ -98,7 +103,7 @@ for (const mode of modes) {
     await page.getByLabel('ページ数', { exact: true }).fill('2');
     await page.getByTestId(`mode-selector-${mode}`).click();
 
-    for (const cellSize of ['12', '15', '20', '25']) {
+    for (const cellSize of cellSizes) {
       await page.locator('input[type="range"][min="12"][max="25"]').fill(cellSize);
       await expect(page.locator('.a4-page')).toHaveCount(2);
       if (usesStrokeData.has(mode)) await waitForStrokeData(page);
