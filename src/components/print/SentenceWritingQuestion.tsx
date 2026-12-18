@@ -11,6 +11,8 @@ interface Props {
   question: Question;
   questionNumber: number;
   cellSize: number;
+  /** 問題を並べる列の幅(mm) */
+  columnWidth: number;
 }
 
 /** 列1つ: 上段にふりがな（空欄では書く字のよみ）、下段に本文または空欄のマス。 */
@@ -59,8 +61,13 @@ function ClozeColumn({ segment, cellSize }: { segment: ClozeSegment; cellSize: n
 }
 
 /** 文の書き取り: 文の中のよみ（□）を漢字で書く。 */
-export function SentenceWritingQuestion({ question, questionNumber, cellSize }: Props) {
-  const lines = splitClozeLines(getSentenceWritingSegments(question), cellSize);
+export function SentenceWritingQuestion({
+  question,
+  questionNumber,
+  cellSize,
+  columnWidth,
+}: Props) {
+  const lines = splitClozeLines(getSentenceWritingSegments(question), cellSize, columnWidth);
   return (
     <div
       className="flex items-start mb-3 avoid-break"

@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { CELL_SIZE } from '../src/constants/print';
+import { CELL_SIZE, QUESTION_COLUMNS } from '../src/constants/print';
 import { allKanji } from '../src/data/kanji';
 import type { PrintMode } from '../src/types';
 
@@ -85,15 +85,17 @@ async function measureSheets(page: Page) {
       );
       const heights = groups.flat().map((question) => question.height);
       const bottoms = groups.map((group) => group.at(-1)?.bottom ?? box.top);
+      // フッターの下に残る余白。負なら紙からはみ出している
+      const slackMm = (paperBottom - (footer?.bottom ?? 0)) / px;
       return {
         count: heights.length,
         pageHeightMm: box.height / px,
-        // フッターの下に残る余白。負なら紙からはみ出している
-        slackMm: (paperBottom - (footer?.bottom ?? 0)) / px,
-        // 最も低い列に残る余白（2列のときだけ slackMm と違う値になりうる）
-        shortestColumnSlackMm:
-          (paperBottom - (footer?.bottom ?? 0) + Math.max(...bottoms) - Math.min(...bottoms)) / px,
-        firstMm: heights[0] ?? 0,
+        slackMm,
+        // 列ごとの余白と、先頭の問題の高さ（1列なら要素は1つ）
+        columns: groups.map((group, index) => ({
+          slackMm: slackMm + (Math.max(...bottoms) - bottoms[index]) / px,
+          firstMm: group[0]?.height ?? 0,
+        })),
         tallestMm: Math.max(...heights),
       };
     }),
@@ -110,6 +112,8 @@ for (const mode of modes) {
     await page.getByRole('button', { name: '5 5年生 (6級)', exact: true }).click();
     await page.getByLabel('ページ数', { exact: true }).fill('2');
     await page.getByTestId(`mode-selector-${mode}`).click();
+    // 出題順を固定し、毎回同じ紙面を確かめる
+    await page.getByLabel('ランダム出題').uncheck();
 
     for (const cellSize of cellSizes) {
       await page.locator('input[type="range"][min="12"][max="25"]').fill(cellSize);
@@ -122,16 +126,108 @@ for (const mode of modes) {
         expect(sheet.count, where).toBeGreaterThan(0);
         expect(Math.abs(sheet.pageHeightMm - 297), where).toBeLessThan(0.5);
         expect(sheet.slackMm, where).toBeGreaterThanOrEqual(-0.5);
-        const next = variableHeight.has(mode) ? sheets[index + 1]?.firstMm : sheet.tallestMm;
-        if (next !== undefined) {
-          expect(sheet.shortestColumnSlackMm, where).toBeLessThan(next);
+        for (const [columnIndex, column] of sheet.columns.entries()) {
+          // 次の列・次のページの先頭へ回った問題
+          const following = sheet.columns[columnIndex + 1] ?? sheets[index + 1]?.columns[0];
+          const next = variableHeight.has(mode) ? following?.firstMm : sheet.tallestMm;
+          if (next !== undefined) expect(column.slackMm, where).toBeLessThan(next);
         }
       }
     }
   });
 }
 
-test('reading: 2列は全マスサイズで列の幅に収まり、左の列から番号が続く', async ({ page }) => {
+for (const [mode, maxCellSize] of Object.entries(QUESTION_COLUMNS.MAX_CELL_SIZE)) {
+  test(`${mode}: 2列は列の幅に収まり、左の列から番号が続く`, async ({ page }) => {
+    await page.goto('/');
+    await page.evaluate(() => localStorage.clear());
+    await page.reload();
+    // 字幅はフォントで変わる（CI の Linux では1文字が約0.6px広い）。広い場合でも列に収まること
+    await page.addStyleTag({
+      content: '[data-testid="question-column"] { letter-spacing: 0.7px; }',
+    });
+    // 6年生は例文が長く、折り返しが最も多い
+    await page.getByRole('button', { name: '6 6年生 (5級)', exact: true }).click();
+    await page.getByTestId(`mode-selector-${mode}`).click();
+    const slider = page.locator('input[type="range"][min="12"][max="25"]');
+    const columns = page.getByTestId('question-column');
+
+    for (const cellSize of cellSizes) {
+      await slider.fill(cellSize);
+      if (Number(cellSize) > maxCellSize) {
+        await expect(columns).toHaveCount(0);
+        await expect(page.getByRole('button', { name: '2列（多め）' })).toBeDisabled();
+        continue;
+      }
+      await expect(columns).toHaveCount(2);
+      await page.emulateMedia({ media: 'print' });
+      const measured = await columns.evaluateAll((elements) =>
+        elements.map((column) => {
+          const box = column.getBoundingClientRect();
+          const inner = Array.from(column.querySelectorAll('*')).map((el) =>
+            el.getBoundingClientRect(),
+          );
+          return {
+            left: box.left,
+            right: box.right,
+            innerLeft: Math.min(...inner.map((rect) => rect.left)),
+            innerRight: Math.max(...inner.map((rect) => rect.right)),
+            numbers: Array.from(column.children).map((row) =>
+              Number.parseInt(row.textContent ?? ''),
+            ),
+          };
+        }),
+      );
+      await page.emulateMedia({ media: 'screen' });
+      const [left, right] = measured;
+      const where = `${mode} ${cellSize}mm`;
+      expect(left.right, where).toBeLessThan(right.left);
+      for (const column of measured) {
+        expect(column.innerLeft, where).toBeGreaterThanOrEqual(column.left - 0.5);
+        expect(column.innerRight, where).toBeLessThanOrEqual(column.right + 0.5);
+      }
+      const numbers = [...left.numbers, ...right.numbers];
+      expect(numbers).toEqual(numbers.map((_, index) => index + 1));
+    }
+  });
+}
+
+test('homophone: 長い見出しも2列の幅に1行で収まり、紙面からはみ出さない', async ({ page }) => {
+  await page.goto('/');
+  // 3年生の「整」「調」だけにすると、最も長い見出し【ととのえる】が繰り返し出る
+  const excluded = allKanji
+    .filter((kanji) => kanji.grade === 3 && !['整', '調'].includes(kanji.char))
+    .map((kanji) => kanji.char);
+  await page.evaluate((chars) => {
+    const key = 'kanji-practice-settings';
+    const saved = JSON.parse(localStorage.getItem(key) ?? '{}');
+    saved.state.settings = { ...saved.state.settings, grade: 3, mode: 'homophone', random: false };
+    saved.state.excludedKanji = { 3: chars };
+    localStorage.setItem(key, JSON.stringify(saved));
+  }, excluded);
+  await page.reload();
+  // 字幅の広いフォントでも収まること
+  await page.addStyleTag({
+    content: '[data-testid="question-column"] { letter-spacing: 0.7px; }',
+  });
+  for (const cellSize of cellSizes) {
+    await page.locator('input[type="range"][min="12"][max="25"]').fill(cellSize);
+    await expect(page.getByText('【ととのえる】').first()).toBeVisible();
+    const [sheet] = await measureSheets(page);
+    expect(sheet.slackMm, `${cellSize}mm`).toBeGreaterThanOrEqual(-0.5);
+    const overflow = await page.getByTestId('question-column').evaluateAll((columns) =>
+      columns.flatMap((column) => {
+        const right = column.getBoundingClientRect().right;
+        return Array.from(column.querySelectorAll('*'))
+          .map((el) => el.getBoundingClientRect().right - right)
+          .filter((excess) => excess > 0.5);
+      }),
+    );
+    expect(overflow, `${cellSize}mm`).toEqual([]);
+  }
+});
+
+test('reading: 1列と2列を切り替えられ、再読み込みしても保たれる', async ({ page }) => {
   await page.goto('/');
   await page.evaluate(() => localStorage.clear());
   await page.reload();
@@ -139,40 +235,10 @@ test('reading: 2列は全マスサイズで列の幅に収まり、左の列か�
   const slider = page.locator('input[type="range"][min="12"][max="25"]');
   const columns = page.getByTestId('question-column');
 
-  for (const cellSize of cellSizes) {
-    await slider.fill(cellSize);
-    await expect(columns).toHaveCount(2);
-    await page.emulateMedia({ media: 'print' });
-    const measured = await columns.evaluateAll((elements) =>
-      elements.map((column) => {
-        const box = column.getBoundingClientRect();
-        const inner = Array.from(column.querySelectorAll('*')).map((el) =>
-          el.getBoundingClientRect(),
-        );
-        return {
-          left: box.left,
-          right: box.right,
-          innerLeft: Math.min(...inner.map((rect) => rect.left)),
-          innerRight: Math.max(...inner.map((rect) => rect.right)),
-          numbers: Array.from(column.children).map((row) => Number.parseInt(row.textContent ?? '')),
-        };
-      }),
-    );
-    await page.emulateMedia({ media: 'screen' });
-    const [left, right] = measured;
-    expect(left.right, `${cellSize}mm`).toBeLessThan(right.left);
-    for (const column of measured) {
-      expect(column.innerLeft, `${cellSize}mm`).toBeGreaterThanOrEqual(column.left - 0.5);
-      expect(column.innerRight, `${cellSize}mm`).toBeLessThanOrEqual(column.right + 0.5);
-    }
-    expect(right.numbers).toHaveLength(left.numbers.length);
-    const numbers = [...left.numbers, ...right.numbers];
-    expect(numbers).toEqual(numbers.map((_, index) => index + 1));
-  }
-
   // 15mm は 13問 × 2列。1列に戻すと半分になり、再読み込みしても保たれる
   await slider.fill('15');
   await expect(columns.first().locator('> *')).toHaveCount(13);
+  await expect(columns.last().locator('> *')).toHaveCount(13);
   await page.getByRole('button', { name: '1列（少なめ）' }).click();
   await expect(columns).toHaveCount(0);
   await expect(page.locator('.a4-page .flex-grow > *')).toHaveCount(13);

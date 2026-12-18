@@ -69,6 +69,28 @@ describe('文の書き取りの折り返し', () => {
   });
 });
 
+describe('2列の幅での折り返し', () => {
+  it('1行に入らない長い語の空欄は、マスを次の行へ分けて送る', () => {
+    const segments = buildSentenceCloze('{蒸気機関車|じょうききかんしゃ}にのる。', '蒸') ?? [];
+    const lines = splitClozeLines(segments, 22, 86);
+    const blanks = lines.flat().filter((segment) => segment.kind === 'blank');
+    expect(blanks.map((blank) => blank.answer)).toEqual(['蒸気機', '関車']);
+    expect(blanks.map((blank) => blank.reading)).toEqual(['じょうききかんしゃ', '']);
+    for (const line of lines) {
+      const width = line.reduce((sum, s) => sum + getClozeSegmentWidth(s, 22), 0);
+      expect(width).toBeLessThanOrEqual(getClozeLineWidth(86) + 1e-6);
+    }
+  });
+
+  it('句点を行の先頭に置かず、直前の文字と一緒に送る', () => {
+    // 15mm・幅77mm では1行に 8.25mm の文字が9つ入る
+    const segments = buildSentenceCloze('{山|やま}あいうえおかき。', '山') ?? [];
+    const lines = splitClozeLines(segments, 15, 86);
+    for (const line of lines) expect(line[0]).not.toEqual({ kind: 'text', text: '。' });
+    expect(lines.flat()).toEqual(segments);
+  });
+});
+
 describe('generateQuestions: 文の書き取り', () => {
   it('どの学年でも、例文に出る漢字がページ内のほかの問題の答えと重ならない', () => {
     for (const grade of [1, 2, 3, 4, 5, 6] as const) {

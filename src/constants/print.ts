@@ -86,8 +86,9 @@ export const STROKE_ORDER_LAYOUT = {
 export const QUESTION_COLUMNS = {
   DEFAULT: 2,
   GAP_MM: 8, // 列の間（中央に縦線を引く）
-  // 1問が 86mm に収まるモードだけを2列にする
-  TWO_COLUMN_MODES: ['reading'],
+  // 2列にできるモードと、2列にする最大のマスサイズ (mm)。
+  // 文の書き取りは 23mm 以上だと1行が5〜6文字になり、折り返しが増えて問題数も増えない
+  MAX_CELL_SIZE: { reading: 25, homophone: 25, sentenceWriting: 22 },
 } as const;
 
 // 問題ページの縦方向の寸法 (mm)。見出し・フッターの CSS（px）から計算し、印刷レイアウトの実測と一致する。
@@ -116,18 +117,27 @@ export const QUESTION_HEIGHT = {
   sentenceWriting: { EXTRA_MM: pxToMm(12) },
   // 例文写経: c × (ふりがな 0.3 + 行数 × (お手本1 + 練習N)) + EXTRA_MM
   sentence: { EXTRA_MM: pxToMm(36) }, // 番号20 + 余白4 + お手本の下4 + 問題間8
-  // 同音異字: c × HEAD_RATIO（見出し + 余白）+ 選択肢の行数 × (c × OPTION_RATIO + OPTION_EXTRA_MM)
+  // 同音異字: c × HEAD_RATIO（見出し + 余白）+ 選択肢ごとに (行数 × c × LINE_RATIO + 空欄のある行 × 下線 + c × OPTION_GAP_RATIO)
   // 見出し: 文字0.55×1.5 + 内側の余白0.2 + 下の余白0.15 + 問題間0.3 - 最後の選択肢の余白0.08（相殺）
-  // 選択肢1行: 文字0.45×1.5 + 余白0.08 + 空欄の下線2px
-  homophone: {
-    HEAD_RATIO: 1.395,
-    OPTION_RATIO: 0.755,
-    OPTION_EXTRA_MM: pxToMm(2),
-    MAX_OPTIONS: 3,
-    FONT_RATIO: 0.45,
-    INDENT_RATIO: 0.9,
-    BLANK_CHARS: 2,
-  },
+  homophone: { HEAD_RATIO: 1.395, MAX_OPTIONS: 3 },
+} as const;
+
+// 同音異字の見出し（番号 + 【よみ】）と選択肢（番号 + 文脈。文脈の中の漢字は空欄にする）
+export const HOMOPHONE_LAYOUT = {
+  HEAD_FONT_RATIO: 0.55, // 見出しの文字の大きさ（列に入らない長いよみは縮める）
+  HEAD_LINE_RATIO: 0.825, // 見出しの行の高さ（文字0.55 × 行の高さ1.5）
+  HEAD_PADDING_X_RATIO: 0.15, // 見出しの左右の内側の余白
+  HEAD_NUMBER_RATIO: 0.8, // 2けたの問題番号に見込む幅
+  HEAD_GAP_RATIO: 2 / 15, // 問題番号と見出しの間
+  FONT_RATIO: 0.45, // 文脈の文字の大きさ（マスサイズ比）
+  LINE_RATIO: 0.675, // 1行の高さ（文字0.45 × 行の高さ1.5）
+  OPTION_GAP_RATIO: 0.08, // 選択肢の間
+  MARGIN_LEFT_RATIO: 0.5, // 選択肢の字下げ
+  LABEL_RATIO: 0.4, // 「1)」の欄の幅
+  LABEL_GAP_RATIO: 0.1, // 「1)」と文脈の間
+  BLANK_RATIO: 0.8, // 空欄の幅
+  BLANK_MARGIN_MM: pxToMm(2), // 空欄の左右の余白
+  BLANK_BORDER_MM: pxToMm(2), // 空欄の下線
 } as const;
 
 // 書き順ステップモード: 1段目に「1画目まで→2画目まで…」の小さな図、2段目になぞり書きと練習マス

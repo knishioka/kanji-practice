@@ -5,6 +5,7 @@
 
 import { A4, ROW_LAYOUT, SENTENCE_WRITING_LAYOUT } from '../constants/print';
 import type { Question } from '../types';
+import { wrapIntoLines } from './lineBreak';
 import { parseRubySentence } from './sentenceRuby';
 
 export type ClozeSegment =
@@ -71,29 +72,46 @@ export function getClozeSegmentWidth(segment: ClozeSegment, cellSize: number): n
   }
 }
 
-/** 文を並べられる幅 (mm)：番号の欄を除いた安全幅。 */
-export function getClozeLineWidth(): number {
-  return A4.SAFE_CONTENT_WIDTH_MM - ROW_LAYOUT.NUMBER_WIDTH_MM - ROW_LAYOUT.GAP_MM;
+/** 文を並べられる幅 (mm)：列の幅から番号の欄を除いたもの。 */
+export function getClozeLineWidth(columnWidth: number = A4.SAFE_CONTENT_WIDTH_MM): number {
+  return columnWidth - ROW_LAYOUT.NUMBER_WIDTH_MM - ROW_LAYOUT.GAP_MM;
 }
 
-/** 列を左から詰めて行に分ける（1列が1行より広くてもその列だけで1行にする）。 */
+/** 1行に入らない長い空欄を、入る数のマスごとに分ける（よみは最初の部分に付ける）。 */
+function splitWideBlank(segment: ClozeSegment, cellSize: number, width: number): ClozeSegment[] {
+  if (segment.kind !== 'blank' || getClozeSegmentWidth(segment, cellSize) <= width) {
+    return [segment];
+  }
+  const { BOX_RATIO, BOX_GAP_MM } = SENTENCE_WRITING_LAYOUT;
+  const perLine = Math.max(
+    1,
+    Math.floor((width + BOX_GAP_MM) / (cellSize * BOX_RATIO + BOX_GAP_MM)),
+  );
+  const chars = Array.from(segment.answer);
+  const parts: ClozeSegment[] = [];
+  for (let i = 0; i < chars.length; i += perLine) {
+    parts.push({
+      kind: 'blank',
+      answer: chars.slice(i, i + perLine).join(''),
+      reading: i === 0 ? segment.reading : '',
+    });
+  }
+  return parts;
+}
+
+/** 文を、列の幅 columnWidth (mm) に合わせて行に分ける。 */
 export function splitClozeLines(
   segments: readonly ClozeSegment[],
   cellSize: number,
+  columnWidth?: number,
 ): ClozeSegment[][] {
-  const width = getClozeLineWidth();
-  const lines: ClozeSegment[][] = [[]];
-  let used = 0;
-  for (const segment of segments) {
-    const w = getClozeSegmentWidth(segment, cellSize);
-    if (used > 0 && used + w > width + 1e-6) {
-      lines.push([]);
-      used = 0;
-    }
-    lines[lines.length - 1].push(segment);
-    used += w;
-  }
-  return lines;
+  const width = getClozeLineWidth(columnWidth);
+  return wrapIntoLines(
+    segments.flatMap((segment) => splitWideBlank(segment, cellSize, width)),
+    width,
+    (segment) => getClozeSegmentWidth(segment, cellSize),
+    (segment) => (segment.kind === 'text' ? segment.text : undefined),
+  );
 }
 
 /**

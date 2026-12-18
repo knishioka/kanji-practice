@@ -9,6 +9,7 @@ import {
   calculateModePracticeCount,
   calculateRowsPerPage,
   createPageLayout,
+  getQuestionColumnWidth,
   getTitleLineCount,
 } from '../utils/layout';
 import { groupQuestionsByPage, splitPageIntoColumns } from '../utils/pagePacking';
@@ -176,6 +177,8 @@ export const PrintablePages = forwardRef<HTMLDivElement, Props>(function Printab
     );
   }
 
+  const columnWidth = getQuestionColumnWidth(pageLayout.columns);
+
   const renderQuestion = (question: Question, index: number, pageIndex: number) => {
     const questionNumber = (pageStarts[pageIndex] ?? 0) + index + 1;
 
@@ -229,6 +232,7 @@ export const PrintablePages = forwardRef<HTMLDivElement, Props>(function Printab
             question={question}
             questionNumber={questionNumber}
             cellSize={settings.cellSize}
+            columnWidth={columnWidth}
           />
         );
       case 'radical':
@@ -290,6 +294,7 @@ export const PrintablePages = forwardRef<HTMLDivElement, Props>(function Printab
             question={question}
             questionNumber={questionNumber}
             cellSize={settings.cellSize}
+            columnWidth={columnWidth}
           />
         );
       case 'confusable':

@@ -117,6 +117,16 @@ describe('packUnitsIntoPages', () => {
     }
   });
 
+  it('まだ出していない問題が高さで入らないときは、短い問題を繰り返して埋めない', () => {
+    const heights: Record<string, number> = { 短: 3, 長: 8, 中: 6 };
+    const [page] = packUnitsIntoPages(
+      ['短', '長', '中'].map((id) => unit(id)),
+      { pageCount: 1, capacity: () => 14, heightOf: (id) => heights[id], random: false },
+    );
+    // 残り3に「短」をもう1度入れることはできるが、「中」がまだ出ていない
+    expect(page).toEqual(['短', '長']);
+  });
+
   it('全問題を一巡するまで同じ問題を再出題しない', () => {
     const units = Array.from({ length: 20 }, (_, i) => unit(`k${i}`));
     const result = packUnitsIntoPages(units, {
@@ -270,6 +280,29 @@ describe('全モードの生成結果（ページ単位）', () => {
   ];
 
   for (const [mode, generate] of generators) {
+    it(`${mode}: 2列を指定しても各列が紙面に収まり、別の問題と漢字を共有しない`, () => {
+      for (const grade of grades) {
+        for (const cellSize of cellSizes) {
+          const layout = createPageLayout(mode, cellSize, PAGE_COUNT, {
+            sentencePracticeRows: 2,
+            questionColumns: 2,
+          });
+          const pages = groupQuestionsByPage(generate(grade, layout), 1);
+          pages.forEach((page, pageIndex) => {
+            const room = layout.capacity(pageIndex);
+            const columns = splitPageIntoColumns(page, { ...layout, capacity: room });
+            expect(columns).toHaveLength(layout.columns);
+            for (const column of columns) {
+              expect(column.length).toBeGreaterThan(0);
+              const used = column.reduce((sum, q) => sum + layout.heightOf(q), 0);
+              expect(used).toBeLessThanOrEqual(room + 1e-6);
+            }
+            expect(sharesKanjiWithOtherQuestion(page)).toBe(false);
+          });
+        }
+      }
+    });
+
     it(`${mode}: 各ページが紙面に収まり、別の問題と漢字を共有しない`, () => {
       for (const grade of grades) {
         for (const cellSize of cellSizes) {
@@ -284,7 +317,7 @@ describe('全モードの生成結果（ページ単位）', () => {
             const room = getPageContentHeight(pageIndex, 1, mode);
             expect(used).toBeLessThanOrEqual(room + 1e-6);
             // 高さが一定のモードは、同じ高さの問題がもう1問入る余白を残さない
-            if (mode !== 'sentence' && mode !== 'homophone' && mode !== 'strokeSteps') {
+            if (!['sentence', 'homophone', 'strokeSteps', 'sentenceWriting'].includes(mode)) {
               expect(room - used).toBeLessThan(getRowHeight(cellSize, mode, options));
             }
             expect(sharesKanjiWithOtherQuestion(page)).toBe(false);
