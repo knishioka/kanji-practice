@@ -90,9 +90,11 @@ export function getMiniTestPromptSize(prompt: string, reading: string | undefine
 }
 
 function getPromptFontSizes(width: number, word: string, reading: string | undefined, max: number) {
+  // 代替フォントの字幅と端数の丸めに備え、欄いっぱいになる語では1字につき1px空ける。
+  const fit = (length: number, limit: number) => Math.min(limit, width / length - pxToMm(1));
   return {
-    word: Math.min(max, width / word.length),
-    reading: Math.min(max * 0.6, width / (reading?.length || 1)),
+    word: fit(word.length, max),
+    reading: fit(reading?.length || 1, max * 0.6),
   };
 }
 

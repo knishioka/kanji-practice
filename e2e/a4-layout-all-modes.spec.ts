@@ -272,6 +272,9 @@ test('「理」の書き練習はお手本なしでも文脈が分かり、印�
   });
   await page.reload();
   const prompts = page.getByTestId('writing-prompt');
+  const wideFont = await page.addStyleTag({
+    content: '[data-testid="writing-prompt"] { letter-spacing: 0.5px; }',
+  });
   for (const size of ['12', '25', '15']) {
     await page.emulateMedia({ media: 'screen' });
     await page.locator('input[type="range"][min="12"][max="25"]').fill(size);
@@ -285,10 +288,11 @@ test('「理」の書き練習はお手本なしでも文脈が分かり、印�
             el.lastElementChild?.textContent === '□' ||
             /[理里会合紙買]/.test(el.textContent ?? ''),
         )
-        .map((el) => el.textContent),
+        .map((el) => ({ prompt: el.textContent, width: el.clientWidth, actual: el.scrollWidth })),
     );
-    expect(invalid).toEqual([]);
+    expect(invalid, `${size}mm`).toEqual([]);
   }
+  await wideFont.evaluate((style) => style.remove());
   await testInfo.attach('writing-context', {
     body: await page.locator('.a4-page').first().screenshot(),
     contentType: 'image/png',
