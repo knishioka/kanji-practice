@@ -1,5 +1,6 @@
 import { ROW_LAYOUT } from '../../constants/print';
 import type { GridStyle, Question } from '../../types';
+import { getWritingPromptSize } from '../../utils/layout';
 import { WritingRow } from '../WritingGrid';
 
 interface Props {
@@ -9,6 +10,21 @@ interface Props {
   practiceCount: number;
   gridStyle: GridStyle;
   showHint: boolean;
+}
+
+export function WritingPrompt({ question, cellSize }: Pick<Props, 'question' | 'cellSize'>) {
+  const word = (question.example?.word ?? '').replaceAll(question.kanji.char, '□');
+  const size = getWritingPromptSize(cellSize, word, question.reading);
+  return (
+    <div
+      data-testid="writing-prompt"
+      className="font-textbook shrink-0 whitespace-nowrap text-center leading-[1.1]"
+      style={{ width: `${cellSize * ROW_LAYOUT.WORD_WIDTH_RATIO}mm` }}
+    >
+      <div style={{ fontSize: `${size.reading}mm` }}>{question.reading}</div>
+      <div style={{ fontSize: `${size.word}mm` }}>{word}</div>
+    </div>
+  );
 }
 
 export function WritingQuestion({
@@ -27,28 +43,7 @@ export function WritingQuestion({
       >
         {questionNumber}.
       </div>
-      <div
-        className="font-textbook shrink-0"
-        style={{
-          fontSize: `${cellSize * 0.55}mm`,
-          width: `${cellSize * ROW_LAYOUT.WORD_WIDTH_RATIO}mm`,
-        }}
-      >
-        <ruby>
-          {question.example?.word.split('').map((char, ci) => (
-            <span key={ci}>
-              {char === question.kanji.char ? (
-                <span className="font-bold text-[1.1em]">□</span>
-              ) : (
-                char
-              )}
-            </span>
-          ))}
-          <rp>(</rp>
-          <rt className="text-gray-500">{question.example?.reading}</rt>
-          <rp>)</rp>
-        </ruby>
-      </div>
+      <WritingPrompt question={question} cellSize={cellSize} />
       <WritingRow
         example={showHint ? question.kanji.char : ''}
         practiceCount={practiceCount}

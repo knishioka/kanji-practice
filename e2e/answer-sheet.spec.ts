@@ -114,9 +114,9 @@ test('解答のタイトルとスクリーンショット（名前・日付欄�
   await expect(answer.getByRole('heading')).toHaveText('解答 — 読みの確認プリント');
   await expect(answer).not.toContainText('なまえ');
   await expect(answer).not.toContainText('ひづけ');
+  await page.emulateMedia({ media: 'print' });
   await expect(answer).toHaveScreenshot('a4-answer-sheet.png', {
     maxDiffPixels: 100,
-    style: '.no-print { visibility: hidden; }',
   });
 });
 

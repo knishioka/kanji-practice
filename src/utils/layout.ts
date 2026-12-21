@@ -3,7 +3,7 @@
  * A4印刷レイアウトに関する全ての計算を集約
  */
 
-import { MINI_TEST_QUESTION_COUNT } from '../constants/miniTest';
+import { MINI_TEST_PAGE_CAPACITY } from '../constants/miniTest';
 import {
   A4,
   ANSWER_SHEET_LAYOUT,
@@ -62,6 +62,42 @@ export function getQuestionColumnCount(
 /** 問題を並べる1列の幅(mm)。 */
 export function getQuestionColumnWidth(columns: QuestionColumnCount): number {
   return (A4.SAFE_CONTENT_WIDTH_MM - (columns - 1) * QUESTION_COLUMNS.GAP_MM) / columns;
+}
+
+/** 少数のときは左右に読み・書きを並べ、多いときはセクションごとに改ページする。 */
+export function getMiniTestPage(index: number, total: number): number {
+  return total > MINI_TEST_PAGE_CAPACITY && index >= Math.ceil(total / 2) ? 1 : 0;
+}
+
+/** 問題が長くても解答欄の幅を固定し、語とふりがなをそれぞれ欄内に収める。 */
+export function getMiniTestPromptSize(prompt: string, reading: string | undefined, key: boolean) {
+  const {
+    COLUMNS,
+    WRITING_BOX_MM,
+    READING_WIDTH_MM,
+    GAP_MM,
+    POINTS_WIDTH_MM,
+    NUMBER_AND_POINTS_MM,
+    KEY_READING_WIDTH_MM,
+  } = MINI_TEST_LAYOUT;
+  const labels = key ? ROW_LAYOUT.NUMBER_WIDTH_MM + POINTS_WIDTH_MM + GAP_MM : NUMBER_AND_POINTS_MM;
+  const width =
+    getQuestionColumnWidth(COLUMNS) -
+    labels -
+    GAP_MM * 2 -
+    (reading ? WRITING_BOX_MM : key ? KEY_READING_WIDTH_MM : READING_WIDTH_MM);
+  return getPromptFontSizes(width, prompt, reading, key ? 3.8 : 5.5);
+}
+
+function getPromptFontSizes(width: number, word: string, reading: string | undefined, max: number) {
+  return {
+    word: Math.min(max, width / word.length),
+    reading: Math.min(max * 0.6, width / (reading?.length || 1)),
+  };
+}
+
+export function getWritingPromptSize(cellSize: number, word: string, reading: string) {
+  return getPromptFontSizes(cellSize * ROW_LAYOUT.WORD_WIDTH_RATIO, word, reading, cellSize * 0.55);
 }
 
 /** 例文写経で、文が何行に折り返されるか（1行のマス数 = 安全幅 ÷ マスサイズ）。 */
@@ -310,7 +346,7 @@ export function calculateRowsPerPage(
   options?: LayoutOptions & { titleLines?: number },
   pageIndex = 0,
 ): number {
-  if (mode === 'miniTest') return MINI_TEST_QUESTION_COUNT;
+  if (mode === 'miniTest') return MINI_TEST_PAGE_CAPACITY;
   const rowsPerColumn = Math.max(
     1,
     Math.floor(
@@ -413,17 +449,11 @@ export function calculateSafePracticeCount(cellSize: number, requestedColumns: n
   return Math.min(requestedColumns, maxCells);
 }
 
-/**
- * 送りがなモードでの最大練習マス数を計算
- * @param cellSize - マスサイズ (mm)
- * @returns 1行に収まる最大マス数（漢字1マス + 番号を除く）
- */
-export function calculateMaxOkuriganaCells(cellSize: number): number {
-  // 送りがなのマスは cellSize * 0.7
-  const okuriganaSize = cellSize * 0.7;
-  // 利用可能幅から漢字マス(cellSize)と番号・余白(約15mm)を引いた残りで計算
-  const availableWidth = WRITING_MODE_SAFE_WIDTH_MM - cellSize - 15;
-  return Math.max(1, Math.floor(availableWidth / okuriganaSize));
+/** 送りがなは文字数から答えが判明しないよう、全問に最長の3字分を用意する。 */
+export function getOkuriganaLayout(cellSize: number, readingLength: number) {
+  const readingWidth = cellSize * 1.8;
+  const readingSize = Math.min(cellSize * 0.4, readingWidth / readingLength);
+  return { readingWidth, readingSize, boxSize: cellSize, count: 3 };
 }
 
 /** 幅 availableWidth に、すき間をあけて並べられるマスの数。 */

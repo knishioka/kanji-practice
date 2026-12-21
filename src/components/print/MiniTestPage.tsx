@@ -1,23 +1,115 @@
 import { MINI_TEST_TOTAL_POINTS } from '../../constants/miniTest';
-import { MINI_TEST_LAYOUT } from '../../constants/print';
+import { MINI_TEST_LAYOUT, ROW_LAYOUT } from '../../constants/print';
 import type { Settings } from '../../types';
 import type { AnswerRow } from '../../utils/answerSheet';
+import { getMiniTestPromptSize, getQuestionColumnWidth } from '../../utils/layout';
 import { PageFooter } from './PageFooter';
 import { PageHeader } from './PageHeader';
+import { QuestionColumns } from './QuestionColumns';
 
 interface Props {
   rows: AnswerRow[];
   settings: Settings;
   date: string;
   showAnswers?: boolean;
+  currentPage?: number;
+  totalPages?: number;
 }
 
 const sections = [
-  { key: 'reading', label: '読み', instruction: 'ことばの よみを かきましょう。' },
-  { key: 'writing', label: '書き', instruction: '□に はいる かんじを かきましょう。' },
+  { key: 'reading', label: '読み', instruction: 'ことばの よみを ひらがなで かきましょう。' },
+  { key: 'writing', label: '書き', instruction: '□に はいる かんじを 右の マスに かきましょう。' },
 ] as const;
 
-export function MiniTestPage({ rows, settings, date, showAnswers = false }: Props) {
+function TestRows({ rows, showAnswers }: { rows: AnswerRow[]; showAnswers: boolean }) {
+  const {
+    KEY_ROW_HEIGHT_MM,
+    ROW_HEIGHT_MM,
+    GAP_MM,
+    POINTS_WIDTH_MM,
+    NUMBER_AND_POINTS_MM,
+    WRITING_BOX_MM,
+    READING_WIDTH_MM,
+    READING_HEIGHT_MM,
+  } = MINI_TEST_LAYOUT;
+  return (
+    <ol>
+      {rows.map((row) => {
+        const reading = row.miniTest?.promptReading;
+        const size = getMiniTestPromptSize(row.prompt, reading, showAnswers);
+        return (
+          <li
+            key={row.questionNumber}
+            value={row.questionNumber}
+            data-question-number={row.questionNumber}
+            className="flex items-center text-xs"
+            style={{
+              height: `${showAnswers ? KEY_ROW_HEIGHT_MM : ROW_HEIGHT_MM}mm`,
+              gap: `${GAP_MM}mm`,
+            }}
+          >
+            <span
+              className="shrink-0 text-right"
+              style={{
+                width: `${showAnswers ? ROW_LAYOUT.NUMBER_WIDTH_MM : NUMBER_AND_POINTS_MM}mm`,
+              }}
+            >
+              {row.questionNumber}.
+              {!showAnswers && (
+                <span className="block text-[10px] text-gray-600">{row.miniTest?.points}点</span>
+              )}
+            </span>
+            <span className="font-textbook text-center whitespace-nowrap leading-tight">
+              {reading && (
+                <span className="block" style={{ fontSize: `${size.reading}mm` }}>
+                  {reading}
+                </span>
+              )}
+              <span className="block" style={{ fontSize: `${size.word}mm` }}>
+                {row.prompt}
+              </span>
+            </span>
+            {showAnswers ? (
+              <strong className="ml-auto font-textbook text-sm whitespace-nowrap">
+                {row.answer}
+              </strong>
+            ) : reading ? (
+              <span
+                data-testid="writing-box"
+                className="ml-auto shrink-0 border border-gray-700"
+                style={{ width: `${WRITING_BOX_MM}mm`, height: `${WRITING_BOX_MM}mm` }}
+              />
+            ) : (
+              <span
+                data-testid="reading-line"
+                className="ml-auto shrink-0 border-b border-gray-500"
+                style={{ width: `${READING_WIDTH_MM}mm`, height: `${READING_HEIGHT_MM}mm` }}
+              />
+            )}
+            {showAnswers && (
+              <span
+                className="shrink-0 text-right text-[10px] text-gray-600 whitespace-nowrap"
+                style={{ width: `${POINTS_WIDTH_MM}mm` }}
+              >
+                {row.miniTest?.points}点
+              </span>
+            )}
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+export function MiniTestPage({
+  rows,
+  settings,
+  date,
+  showAnswers = false,
+  currentPage = 1,
+  totalPages = 1,
+}: Props) {
+  const separateSections = totalPages > 1;
   return (
     <div
       className="a4-page mx-auto shadow-lg print:shadow-none page-break flex flex-col"
@@ -33,58 +125,57 @@ export function MiniTestPage({ rows, settings, date, showAnswers = false }: Prop
         nameLabel={settings.nameLabel}
         dateLabel={settings.dateLabel}
       />
-      <div className="mb-2 flex items-baseline gap-6 text-sm">
-        <p className="font-bold">
-          合計 {!showAnswers && <span className="inline-block w-14 border-b border-current" />}
-          {!showAnswers && ' /'}
-          {MINI_TEST_TOTAL_POINTS}点
-        </p>
-        <p>合格ライン 70点（練習の目安）</p>
-      </div>
-      <div className="flex gap-6">
+      {currentPage === 1 && (
+        <div className="mb-2 flex items-baseline gap-6 text-sm">
+          <p className="font-bold">
+            合計 {!showAnswers && <span className="inline-block w-14 border-b border-current" />}
+            {!showAnswers && ' /'}
+            {MINI_TEST_TOTAL_POINTS}点
+          </p>
+          <p>合格ライン 70点（練習の目安）</p>
+        </div>
+      )}
+      <div className="flex justify-between">
         {sections.map((section) => {
           const sectionRows = rows.filter((row) => row.miniTest?.section === section.key);
           if (!sectionRows.length) return null;
+          const middle = Math.ceil(sectionRows.length / MINI_TEST_LAYOUT.COLUMNS);
           return (
-            <section key={section.key} data-section={section.key} className="min-w-0 flex-1">
-              <h2 className="border-b font-bold">{section.label}</h2>
-              {!showAnswers && <p className="mb-1 text-xs">{section.instruction}</p>}
-              <ol>
-                {sectionRows.map((row) => (
-                  <li
-                    key={row.questionNumber}
-                    value={row.questionNumber}
-                    data-question-number={row.questionNumber}
-                    className="flex items-center gap-1.5 text-sm"
-                    style={{ minHeight: `${MINI_TEST_LAYOUT.ROW_HEIGHT_MM}mm` }}
-                  >
-                    <span className="w-5 shrink-0 text-right text-xs">{row.questionNumber}.</span>
-                    <span className="font-textbook">
-                      {row.miniTest?.promptReading ? (
-                        <ruby>
-                          {row.prompt}
-                          <rp>(</rp>
-                          <rt>{row.miniTest.promptReading}</rt>
-                          <rp>)</rp>
-                        </ruby>
-                      ) : (
-                        row.prompt
-                      )}
-                    </span>
-                    {showAnswers ? (
-                      <strong className="ml-auto font-textbook">{row.answer}</strong>
-                    ) : (
-                      <span className="h-6 flex-1 border-b border-gray-500" />
-                    )}
-                    <span className="shrink-0 text-xs text-gray-600">{row.miniTest?.points}点</span>
-                  </li>
-                ))}
-              </ol>
+            <section
+              key={section.key}
+              data-section={section.key}
+              className={separateSections ? 'w-full' : 'shrink-0'}
+              style={
+                separateSections
+                  ? undefined
+                  : { width: `${getQuestionColumnWidth(MINI_TEST_LAYOUT.COLUMNS)}mm` }
+              }
+            >
+              <div className="flex items-baseline gap-3 border-b pb-1.5 mb-1">
+                <h2 className="font-bold shrink-0">{section.label}</h2>
+                {!showAnswers && <p className="text-xs">{section.instruction}</p>}
+                <span className="ml-auto text-xs shrink-0">
+                  {sectionRows.reduce((total, row) => total + (row.miniTest?.points ?? 0), 0)}点分
+                </span>
+              </div>
+              {separateSections ? (
+                <QuestionColumns
+                  left={<TestRows rows={sectionRows.slice(0, middle)} showAnswers={false} />}
+                  right={<TestRows rows={sectionRows.slice(middle)} showAnswers={false} />}
+                />
+              ) : (
+                <TestRows rows={sectionRows} showAnswers={showAnswers} />
+              )}
             </section>
           );
         })}
       </div>
-      <PageFooter grade={settings.grade} currentPage={1} totalPages={1} mode="miniTest" />
+      <PageFooter
+        grade={settings.grade}
+        currentPage={currentPage}
+        totalPages={totalPages}
+        mode="miniTest"
+      />
     </div>
   );
 }

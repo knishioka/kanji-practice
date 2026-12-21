@@ -232,7 +232,7 @@ export const modeSettings: Record<PrintMode, ModeSettingsConfig> = {
     practiceColumns: false,
     sentencePracticeRows: false,
     gridStyle: true,
-    showHint: true,
+    showHint: false,
     cellSizeLabel: 'マスサイズ',
   },
   antonym: {

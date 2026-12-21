@@ -3,10 +3,13 @@ import { allKanji } from '../../data/kanji';
 import type { Grade } from '../../types';
 import {
   canGenerateQuestions,
+  createAllowedKanjiSet,
   generateMiniTestQuestions,
   generateQuestions,
   getEffectiveExcludedChars,
+  getPracticeExamples,
 } from '../questionGenerator';
+import { describeSentenceWriting } from '../sentenceCloze';
 import { getSentencePlainText, isKanjiChar, parseRubySentence } from '../sentenceRuby';
 
 function expectOnlyLearnedKanji(text: string, grade: Grade) {
@@ -21,6 +24,105 @@ function expectOnlyLearnedKanji(text: string, grade: Grade) {
 }
 
 describe('questionGenerator utilities', () => {
+  it.each(['writing', 'readingWriting'] as const)('%s は「理」を既習字の文脈で出す', (mode) => {
+    for (const random of [false, true]) {
+      const questions = generateQuestions(2, 6, random, ['里'], ['理'], undefined, undefined, mode);
+      expect(questions).toHaveLength(6);
+      for (const q of questions) {
+        expect(['理科の時間', '理ゆうを聞く', 'りょう理を作る']).toContain(q.example?.word);
+        expect(q.reading).not.toBe('り');
+      }
+    }
+  });
+
+  it('全学年の書き候補は空欄が1つで、選択範囲が狭くても同じ紙面に別解がない', () => {
+    const answers = new Map<string, string>();
+    for (const grade of [1, 2, 3, 4, 5, 6] as const) {
+      const allowed = createAllowedKanjiSet(grade);
+      const current = allKanji.filter((k) => k.grade === grade);
+      const otherGrades = new Set(allowed);
+      for (const k of current) otherGrades.delete(k.char);
+      for (const kanji of current) {
+        for (const visible of [allowed, new Set(otherGrades).add(kanji.char)]) {
+          const examples = getPracticeExamples(kanji, visible, true);
+          expect(examples.length, kanji.char).toBeGreaterThan(0);
+          for (const { word, reading } of examples) {
+            const prompt = word.replaceAll(kanji.char, '□');
+            const key = `${prompt}（${reading}）`;
+            expect(prompt, key).not.toBe('□');
+            expect(prompt.match(/□/g), key).toHaveLength(1);
+            expect(reading, key).toBeTruthy();
+            expect(
+              Array.from(word).filter((c) => isKanjiChar(c) && c !== '々' && !visible.has(c)),
+              key,
+            ).toEqual([]);
+            expect(answers.get(key) ?? kanji.char, key).toBe(kanji.char);
+            answers.set(key, kanji.char);
+          }
+        }
+      }
+    }
+    for (const key of [
+      '□う（あう）',
+      '□い（あつい）',
+      '□る（きる）',
+      '□学（かがく）',
+      '□品（しょうひん）',
+    ]) {
+      expect(answers.has(key), key).toBe(false);
+    }
+  });
+
+  it('教材に別解の字が未収録でも、送りがなだけでは決まらない語に文脈を添える', () => {
+    const words = generateQuestions(6, 2, false, [], ['延']).map((q) => q.example?.word);
+    expect(words).toContain('期限が延びる');
+    expect(words).not.toContain('延びる');
+  });
+
+  it('全学年の読み練習で同じ表記の解答が一致し、ひらがなで答えられる', () => {
+    const answers = new Map<string, string>();
+    for (const grade of [1, 2, 3, 4, 5, 6] as const) {
+      const allowed = createAllowedKanjiSet(grade);
+      for (const kanji of allKanji.filter((k) => k.grade === grade)) {
+        const examples = getPracticeExamples(kanji, allowed, false);
+        expect(examples.length, kanji.char).toBeGreaterThan(0);
+        for (const { word, reading } of examples) {
+          expect(word.length, word).toBeGreaterThan(1);
+          expect(reading, word).toMatch(/^[ぁ-ゖー]+$/);
+          expect(answers.get(word) ?? reading, word).toBe(reading);
+          answers.set(word, reading);
+        }
+      }
+    }
+    expect(answers.has('何人')).toBe(false);
+    expect(answers.get('何を食べる')).toBe('なにをたべる');
+  });
+
+  it('文の書き取りは全対象字に文脈があり、同じ文に答えが見えず、別解もない', () => {
+    const answers = new Map<string, string>();
+    for (const { grade, char } of allKanji) {
+      const questions = generateQuestions(
+        grade,
+        3,
+        false,
+        [],
+        [char],
+        undefined,
+        undefined,
+        'sentenceWriting',
+      );
+      expect(questions, char).toHaveLength(3);
+      for (const question of questions) {
+        const { prompt, answer } = describeSentenceWriting(question);
+        expect(answer, prompt).toContain(char);
+        expect(prompt).not.toContain(char);
+        expect(prompt).not.toMatch(/^（[^）]+）[。！？]$|の字をかく。/);
+        expect(answers.get(prompt) ?? answer, prompt).toBe(answer);
+        answers.set(prompt, answer);
+      }
+    }
+  });
+
   describe('canGenerateQuestions', () => {
     it('should return true for valid grades', () => {
       expect(canGenerateQuestions(1)).toBe(true);
@@ -33,17 +135,37 @@ describe('questionGenerator utilities', () => {
   });
 
   describe('generateMiniTestQuestions', () => {
+    it.each([1, 2, 3, 24, 25, 26, 27, 49, 50])('%i問のページ境界と合計点が一致する', (count) => {
+      const chars = allKanji
+        .filter((k) => k.grade === 2)
+        .slice(0, count)
+        .map((k) => k.char);
+      const qs = generateMiniTestQuestions(2, false, getEffectiveExcludedChars(2, [], chars));
+      expect(qs).toHaveLength(count);
+      expect(qs.reduce((sum, q) => sum + (q.miniTest?.points ?? 0), 0)).toBe(100);
+      expect(qs.map((q) => q.page)).toEqual(
+        qs.map((_, i) => (count > 25 && i >= Math.ceil(count / 2) ? 1 : 0)),
+      );
+    });
+
     it.each([1, 2, 3, 4, 5, 6] as const)('%i年生の範囲で読み25問・書き25問を生成する', (grade) => {
       for (const random of [false, true]) {
         const questions = generateMiniTestQuestions(grade, random);
         expect(questions).toHaveLength(50);
         expect(new Set(questions.map((q) => q.kanji.char)).size).toBe(50);
         expect(new Set(questions.map((q) => q.example?.word)).size).toBe(50);
+        const hidden = questions.slice(25).map((q) => q.kanji.char);
+        const readingAnswers = new Set(questions.slice(0, 25).map((q) => q.reading));
         for (const [i, q] of questions.entries()) {
           expect(q.kanji.grade).toBe(grade);
           expect(q.example?.word).toContain(q.kanji.char);
           expect(q.reading).not.toBe('');
+          if (i >= 25) expect(readingAnswers.has(q.reading), q.reading).toBe(false);
           expectOnlyLearnedKanji(q.example?.word ?? '', grade);
+          expect(hidden.filter((c) => c !== q.kanji.char && q.example?.word.includes(c))).toEqual(
+            [],
+          );
+          expect(q.page).toBe(i < 25 ? 0 : 1);
           expect(q.miniTest).toEqual({ section: i < 25 ? 'reading' : 'writing', points: 2 });
         }
       }
@@ -89,26 +211,26 @@ describe('questionGenerator utilities', () => {
       expect(writing.example).toEqual({ word: '一丁目', reading: 'いっちょうめ' });
     });
 
-    it('「口」の音読みと重なる「校」は、読み問題で「学校」を使った後も文脈を添える', () => {
+    it('「校」を書かせる回は読み問題で「学校」を見せない', () => {
       const excluded = getEffectiveExcludedChars(1, [], ['一', '学', '校']);
       const [, reading, writing] = generateMiniTestQuestions(1, false, excluded);
-      expect(reading.example?.word).toBe('学校');
+      expect(reading.example?.word).toBe('学ぶ');
       expect(writing.kanji.char).toBe('校');
       expect(writing.miniTest).toEqual({ section: 'writing', points: 33 });
       expect(writing.example).toEqual({
-        word: '校ちょう先生にあう',
-        reading: 'こうちょうせんせいにあう',
+        word: '学校',
+        reading: 'がっこう',
       });
     });
 
-    it('「状態」を使い切っても「状」を単独で出さず、既習漢字の名詞句を使う', () => {
+    it('ランダムでも「態」の読み問題から「状」の答えがわからないようにする', () => {
       const excluded = getEffectiveExcludedChars(5, [], ['態', '状']);
       const random = vi.spyOn(Math, 'random').mockReturnValue(0.1);
       try {
         const [reading, writing] = generateMiniTestQuestions(5, true, excluded);
-        expect(reading.example?.word).toBe('状態');
+        expect(reading.example?.word).toBe('態度');
         expect(writing.kanji.char).toBe('状');
-        expect(writing.example).toEqual({ word: '状きょう判断', reading: 'じょうきょうはんだん' });
+        expect(writing.example).toEqual({ word: '状態', reading: 'じょうたい' });
       } finally {
         random.mockRestore();
       }
@@ -218,7 +340,7 @@ describe('questionGenerator utilities', () => {
       }
 
       const dayQuestion = questions.find((question) => question.kanji.char === '日');
-      expect(dayQuestion?.example).toEqual({ word: '日', reading: 'にち' });
+      expect(dayQuestion?.example).toEqual({ word: '日ようび', reading: 'にちようび' });
       expect(dayQuestion?.sentence).toBe('{日|にち}ようびは{休|やす}み。');
       expect(getSentencePlainText(dayQuestion?.sentence ?? '')).toContain('日');
       expect(parseRubySentence(dayQuestion?.sentence ?? '')?.groups).toEqual([
@@ -260,14 +382,14 @@ describe('questionGenerator utilities', () => {
       }
     });
 
-    it('既存例文を安全に簡略化できない場合も、汎用フォールバックで完結した文を生成する', () => {
+    it('教材にある全対象字に意味のある例文を用意する', () => {
       const fallbackKanji = ([1, 2, 3, 4, 5, 6] as const).flatMap((grade) =>
         generateQuestions(grade, 1000, false)
           .filter((question) => question.sentence?.startsWith('「'))
           .map((question) => `${grade}年:${question.kanji.char}`),
       );
 
-      expect([...new Set(fallbackKanji)]).toEqual(['3年:式', '5年:状']);
+      expect([...new Set(fallbackKanji)]).toEqual([]);
     });
 
     it('フォールバック対象の全11字を、それぞれ完結した例文へ変換する', () => {
@@ -277,11 +399,11 @@ describe('questionGenerator utilities', () => {
         ['王', /^王(?:さまがいる|こくをおさめる)。$/],
         ['場', /^場しょをきめる。$/],
         ['友', /^友だち(?:とあそぶ|が多い)。$/],
-        ['理', /^(?:理ゆうを聞く|りょう理を作る)。$/],
+        ['理', /^(?:理科の時間|理ゆうを聞く|りょう理を作る)。$/],
         ['局', /^(?:ゆうびん局に行く|けっ局そうなった)。$/],
-        ['式', /^「式」の字をかく。$/],
+        ['式', /^入学式に出る。$/],
         ['芸', /^芸じゅつを楽しむ。$/],
-        ['状', /^「状」の字をかく。$/],
+        ['状', /^ねんが状を書く。$/],
         ['砂', /^砂(?:ばくを旅する|はまで遊ぶ)。$/],
       ]);
 

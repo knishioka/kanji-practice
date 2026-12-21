@@ -5,6 +5,7 @@
 
 import { MINI_TEST_QUESTION_COUNT, MINI_TEST_TOTAL_POINTS } from '../constants/miniTest';
 import { allKanji, getKanjiByGradeFiltered } from '../data/kanji';
+import { practiceSentences } from '../data/practiceSentences';
 import type {
   Grade,
   Kanji,
@@ -13,6 +14,7 @@ import type {
   Question,
   ReviewRatio,
 } from '../types';
+import { getMiniTestPage } from './layout';
 import { type PackLayout, type PackUnit, packQuestions } from './pagePacking';
 import { selectReviewKanji } from './reviewKanji';
 import { getSentencePlainText, isKanjiChar } from './sentenceRuby';
@@ -82,7 +84,7 @@ export function containsOnlyAllowedKanji(text: string, allowedKanji: Set<string>
 /**
  * ルビパーサーで扱えるひらがな表記へ正規化する。
  */
-function normalizeReadingForRuby(reading: string): string | undefined {
+export function normalizeReadingForRuby(reading: string): string | undefined {
   const normalized = Array.from(reading)
     .map((char) => {
       const code = char.codePointAt(0) ?? 0;
@@ -151,8 +153,7 @@ function preserveTargetKanjiInRuby(
 }
 
 /**
- * 安全な例語がない場合も書き練習の対象漢字を残せるよう、
- * 対象漢字単体とかなの読みへフォールバックする。
+ * お手本など、字を隠さないモード用の単字表記。
  */
 function createFallbackExample(kanji: Kanji): QuestionCandidate['example'] {
   return { word: kanji.char, reading: getFallbackReading(kanji) ?? '' };
@@ -166,12 +167,18 @@ function getLearnedExamples(kanji: Kanji, allowedKanji: Set<string>) {
  * 未習漢字を含むルビをひらがなに置き換え、元の自然な例文を活用する。
  * 対象漢字と未習漢字が同じルビグループの場合は、対象漢字まで消えるため採用しない。
  */
-function createGradeAppropriateSentence(
+export function createGradeAppropriateSentence(
   sentence: string,
   kanji: Kanji,
   allowedKanji: Set<string>,
   { allowNounPhrase = false } = {},
 ): string | undefined {
+  // 活用形と名詞の読みは、かなへの置き換えより先に確定する。
+  sentence = sentence
+    .replaceAll('{来|く}た', '{来|き}た')
+    .replaceAll('{開|ひら}ける', '{開|あ}ける')
+    .replaceAll('{座|すわ}につく', '{座|ざ}につく')
+    .replace(/\{話\|はな\}([をがの。])/, '{話|はなし}$1');
   let losesTargetKanji = false;
   let simplifiesRuby = false;
   const simplified = sentence.replace(
@@ -227,15 +234,39 @@ function createFallbackSentence(kanji: Kanji): string {
  * 漢字プールから問題候補を生成
  * 各漢字の例語ごとに問題候補を作成（同じ漢字でも異なる読みの問題を生成可能）
  */
-function createQuestionPool(kanjiPool: Kanji[], allowedKanji: Set<string>): QuestionCandidate[] {
+function createQuestionPool(
+  kanjiPool: Kanji[],
+  allowedKanji: Set<string>,
+  mode: PrintMode,
+): QuestionCandidate[] {
   const pool: QuestionCandidate[] = [];
 
   for (const kanji of kanjiPool) {
-    const safeExamples = getLearnedExamples(kanji, allowedKanji);
-    const examples = safeExamples.length > 0 ? safeExamples : [createFallbackExample(kanji)];
-    const safeSentences = kanji.sentences
-      .map((sentence) => createGradeAppropriateSentence(sentence, kanji, allowedKanji))
-      .filter((sentence): sentence is string => sentence !== undefined);
+    const writing = mode === 'writing' || mode === 'readingWriting';
+    const examples =
+      writing || mode === 'reading'
+        ? getPracticeExamples(kanji, allowedKanji, writing)
+        : getLearnedExamples(kanji, allowedKanji);
+    if (!examples.length && !writing) examples.push(createFallbackExample(kanji));
+    const sources = practiceSentences[kanji.char] ?? kanji.sentences;
+    const safeSentences = sources
+      .map((sentence) =>
+        createGradeAppropriateSentence(sentence, kanji, allowedKanji, {
+          allowNounPhrase: mode === 'sentenceWriting',
+        }),
+      )
+      .filter((sentence): sentence is string => sentence !== undefined)
+      .filter(
+        (sentence) =>
+          mode !== 'sentenceWriting' ||
+          (getSentencePlainText(sentence).split(kanji.char).length === 2 &&
+            !/^\{[^{}]+\}[。！？]$/.test(sentence)),
+      );
+
+    if (mode === 'sentenceWriting') {
+      for (const sentence of safeSentences) pool.push({ kanji, example: examples[0], sentence });
+      continue;
+    }
 
     for (const example of examples) {
       // 例文がある場合はランダムに1つ選択
@@ -303,7 +334,7 @@ export function generateQuestions(
     dueChars?: readonly string[];
   },
   layout?: PackLayout<Question>,
-  mode?: PrintMode,
+  mode: PrintMode = 'writing',
 ): Question[] {
   const kanjiPool = getKanjiByGradeFiltered(
     [grade],
@@ -316,7 +347,7 @@ export function generateQuestions(
   }
 
   const allowedKanji = createAllowedKanjiSet(grade);
-  const questionPool = createQuestionPool(kanjiPool, allowedKanji);
+  const questionPool = createQuestionPool(kanjiPool, allowedKanji, mode);
   const eligibleChars = kanjiPool.map((kanji) => kanji.char);
   // 復習日を迎えた字を先頭に（最大で全体の半分）、続けて最近の履歴からの復習枠
   const dueChars = (review?.dueChars ?? [])
@@ -333,36 +364,62 @@ export function generateQuestions(
     if (mode !== 'sentenceWriting') {
       return { id: kanji.char, keys: [kanji.char], variants };
     }
-    // 文の書き取り: 例文ごとに1問。例文に出る漢字はすべて、このページの答えと重ねない
-    const bySentence = [
-      ...new Map(variants.map((question) => [question.sentence, question])).values(),
-    ];
+    // 文の書き取り: 例文に出る漢字はすべて、このページの答えと重ねない
     const keys = new Set([kanji.char]);
-    for (const question of bySentence) {
+    for (const question of variants) {
       for (const char of getSentencePlainText(question.sentence ?? '')) {
         if (isKanjiChar(char)) keys.add(char);
       }
     }
-    return { id: kanji.char, keys: [...keys], variants: bySentence };
+    return { id: kanji.char, keys: [...keys], variants };
   });
 
-  return packQuestions(units, { count, random, layout, priorityIds: reviewChars });
+  const questions = packQuestions(units, { count, random, layout, priorityIds: reviewChars });
+  if (mode !== 'writing') return questions;
+
+  // 同じページの別の問題に答えが見える場合だけ、語を選び直す。行の高さは変わらない。
+  const answers = new Map<number, Set<string>>();
+  for (const { page = 0, kanji } of questions) {
+    const chars = answers.get(page) ?? new Set<string>();
+    chars.add(kanji.char);
+    answers.set(page, chars);
+  }
+  return questions.map((question) => {
+    const { kanji, example, page = 0 } = question;
+    const hidden = answers.get(page);
+    if (
+      !example ||
+      !hidden ||
+      !Array.from(example.word).some((c) => c !== kanji.char && hidden.has(c))
+    )
+      return question;
+    const visible = new Set(allowedKanji);
+    for (const char of hidden) if (char !== kanji.char) visible.delete(char);
+    const alternatives = getPracticeExamples(kanji, visible, true);
+    const replacement = random ? shuffleArray(alternatives)[0] : alternatives[0];
+    return replacement
+      ? { ...question, example: replacement, reading: replacement.reading }
+      : question;
+  });
 }
 
 function writingPromptKey(kanji: Kanji, example: QuestionCandidate['example']): string {
   return `${example.word.replaceAll(kanji.char, '□')}:${example.reading}`;
 }
 
-/** 出題対象に関わらず、既習漢字で同じ印字・読みになる書き問題を検出する。 */
-function findAmbiguousWritingPrompts(allowedKanji: Set<string>): Set<string> {
+/** 重点・除外で別解を見落とさないよう、全学年の例語・送りがな・訓読みを照合する。 */
+function findAmbiguousWritingPrompts(): Set<string> {
   const answers = new Map<string, string>();
   const ambiguous = new Set<string>();
   for (const kanji of allKanji) {
-    if (!allowedKanji.has(kanji.char)) continue;
-    const examples = getLearnedExamples(kanji, allowedKanji);
-    for (const reading of [...kanji.readings.on, ...kanji.readings.kun]) {
-      const normalized = normalizeReadingForRuby(reading);
-      if (normalized) examples.push({ word: kanji.char, reading: normalized });
+    const examples = [...kanji.examples, ...(kanji.okuriganaExamples ?? [])];
+    for (const reading of kanji.readings.kun) {
+      // 「調える」が例語になくても、訓読み「ととのえる」から「整える」との重なりを拾う。
+      const normalized = normalizeReadingForRuby(reading.replaceAll('.', ''));
+      if (!normalized) continue;
+      for (let i = 1; i < normalized.length; i++) {
+        examples.push({ word: kanji.char + normalized.slice(i), reading: normalized });
+      }
     }
     for (const example of examples) {
       const key = writingPromptKey(kanji, example);
@@ -374,27 +431,99 @@ function findAmbiguousWritingPrompts(allowedKanji: Set<string>): Set<string> {
   return ambiguous;
 }
 
-function getContextExample(
-  kanji: Kanji,
-  allowedKanji: Set<string>,
-  usedWords: Set<string>,
-): QuestionCandidate['example'] | undefined {
-  const examples = kanji.sentences.flatMap((source) => {
+const ambiguousWritingPrompts = findAmbiguousWritingPrompts();
+
+type Example = QuestionCandidate['example'];
+
+/** 例語・文脈のいずれでも、同じ印字に別解がある問題や単字の穴埋めは使わない。 */
+function isWritingPromptUsable(kanji: Kanji, example: Example): boolean {
+  return (
+    example.word.length > 1 &&
+    example.word.split(kanji.char).length === 2 &&
+    !!example.reading &&
+    !ambiguousWritingPrompts.has(writingPromptKey(kanji, example))
+  );
+}
+
+function getContextExamples(kanji: Kanji, allowedKanji: Set<string>): Example[] {
+  const sources = practiceSentences[kanji.char] ?? kanji.sentences;
+  const examples = sources.flatMap((source) => {
     const sentence = createGradeAppropriateSentence(source, kanji, allowedKanji, {
       allowNounPhrase: true,
     });
     if (!sentence) return [];
-    const reading = sentence.replace(RUBY_ANNOTATION_PATTERN, '$2').replace(/。$/, '');
+    const reading = sentence.replace(RUBY_ANNOTATION_PATTERN, '$2').replace(/[。！？]$/, '');
     if (Array.from(reading).some(isKanjiChar)) return [];
-    const word = getSentencePlainText(sentence).replace(/。$/, '');
-    if (usedWords.has(word)) return [];
+    const word = getSentencePlainText(sentence).replace(/[。！？]$/, '');
     return [{ example: { word, reading }, simplified: sentence !== source }];
   });
   examples.sort(
     (a, b) =>
       Number(a.simplified) - Number(b.simplified) || a.example.word.length - b.example.word.length,
   );
-  return examples[0]?.example;
+  return examples.map(({ example }) => example);
+}
+
+/** 未習字を含む語は、対象字の読みを切り出せる場合だけ交ぜ書きにする。 */
+function getMixedWords(kanji: Kanji): Example[] {
+  return kanji.examples.flatMap(({ word, reading }) => {
+    if (!Array.from(word).every(isKanjiChar) || word.length === 1) return [];
+    const annotated = preserveTargetKanjiInRuby('', word, reading, kanji);
+    return annotated ? [{ word: getSentencePlainText(annotated), reading }] : [];
+  });
+}
+
+// 語だけでは複数の読みが成立するため、文脈を添えて問う。
+const readingsNeedingContext = new Set([
+  '何人',
+  '一日',
+  '市場',
+  '開く',
+  '上手',
+  '下手',
+  '人気',
+  '日本',
+]);
+
+export function getPracticeExamples(
+  kanji: Kanji,
+  allowedKanji: Set<string>,
+  writing: boolean,
+  usedWords?: Set<string>,
+  readingAnswers?: Set<string>,
+): Example[] {
+  const usable = (ex: Example) =>
+    !usedWords?.has(ex.word) &&
+    !readingAnswers?.has(normalizeReadingForRuby(ex.reading) ?? ex.reading) &&
+    ex.word.includes(kanji.char) &&
+    ex.word.length > 1 &&
+    (!writing || isWritingPromptUsable(kanji, ex));
+  const words = getLearnedExamples(kanji, allowedKanji).filter(
+    (ex) => usable(ex) && (writing || !readingsNeedingContext.has(ex.word)),
+  );
+  // 「延びる」と「伸びる」のように、別解が教材の範囲外にある場合にも文脈を添える。
+  const needsContext = (ex: Example) => writing && /^[一-龠][ぁ-ん]+$/.test(ex.word);
+  if (words.length && !words.some(needsContext)) return words.map(withHiraganaReading);
+  const context = getContextExamples(kanji, allowedKanji).filter(usable);
+  const short = context.filter(
+    (ex) => ex.word.length <= (writing ? 7 : 5) && ex.reading.length <= (writing ? 10 : 8),
+  );
+  if (words.length) {
+    const variants = words.map((word) =>
+      needsContext(word)
+        ? (short.find((ex) => ex.word.includes(word.word) && ex.reading.includes(word.reading)) ??
+          word)
+        : word,
+    );
+    return [...new Set(variants)].map(withHiraganaReading);
+  }
+  if (short.length) return short.map(withHiraganaReading);
+  const mixed = getMixedWords(kanji).filter(usable);
+  return (mixed.length ? mixed : context).map(withHiraganaReading);
+}
+
+function withHiraganaReading(example: Example): Example {
+  return { ...example, reading: normalizeReadingForRuby(example.reading) ?? example.reading };
 }
 
 /** 読み・書きを通して対象漢字と例語を一度ずつ使い、合計100点に配分する。 */
@@ -408,41 +537,44 @@ export function generateMiniTestQuestions(
   if (selected.length === 0) return [];
 
   const readingCount = Math.ceil(selected.length / 2);
-  const basePoints = Math.floor(MINI_TEST_TOTAL_POINTS / selected.length);
-  const extraPoints = MINI_TEST_TOTAL_POINTS % selected.length;
   const allowedKanji = createAllowedKanjiSet(grade);
-  const ambiguous = findAmbiguousWritingPrompts(allowedKanji);
+  const visible = new Set(allowedKanji);
+  for (const kanji of selected.slice(readingCount)) visible.delete(kanji.char);
   const usedWords = new Set<string>();
+  const readingAnswers = new Set<string>();
 
-  return selected.map((kanji, index) => {
-    const section = index < readingCount ? 'reading' : 'writing';
-    const available = getLearnedExamples(kanji, allowedKanji).filter(
-      ({ word }) => word.includes(kanji.char) && !usedWords.has(word),
-    );
-    if (!available.length) available.push(createFallbackExample(kanji));
-    const examples = random ? shuffleArray(available) : available;
-    let example = examples[0];
-    if (section === 'writing') {
-      const fallback = createFallbackExample(kanji);
-      const unique = examples.filter((ex) => !ambiguous.has(writingPromptKey(kanji, ex)));
-      example =
-        unique.find((ex) => ex.word !== kanji.char) ??
-        unique[0] ??
-        (!ambiguous.has(writingPromptKey(kanji, fallback)) ? fallback : undefined) ??
-        getContextExample(kanji, allowedKanji, usedWords) ??
-        example;
-    }
-    usedWords.add(example.word);
-    return {
+  const items = selected.flatMap((kanji, index) => {
+    const writing = index >= readingCount;
+    // 別の問題に書きの答えが印字されない語を優先する。
+    const allowed = new Set(visible).add(kanji.char);
+    // 書き問題のふりがなが、読み問題の解答にならないようにする。
+    const examples = getPracticeExamples(
       kanji,
-      example,
-      reading: example.reading,
-      miniTest: {
-        section,
-        points: basePoints + (index < extraPoints ? 1 : 0),
-      },
-    };
+      allowed,
+      writing,
+      usedWords,
+      writing ? readingAnswers : undefined,
+    );
+    if (!examples.length) return [];
+    const example = random ? shuffleArray(examples)[0] : examples[0];
+    usedWords.add(example.word);
+    if (!writing) readingAnswers.add(example.reading);
+    return [{ kanji, example, writing }];
   });
+
+  if (!items.length) return [];
+  const basePoints = Math.floor(MINI_TEST_TOTAL_POINTS / items.length);
+  const extraPoints = MINI_TEST_TOTAL_POINTS % items.length;
+  return items.map(({ kanji, example, writing }, index) => ({
+    kanji,
+    example,
+    reading: example.reading,
+    page: getMiniTestPage(index, items.length),
+    miniTest: {
+      section: writing ? 'writing' : 'reading',
+      points: basePoints + (index < extraPoints ? 1 : 0),
+    },
+  }));
 }
 
 /**

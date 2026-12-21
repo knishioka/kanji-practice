@@ -3,10 +3,16 @@
  * 同じ読みで異なる漢字を区別する問題を生成
  */
 
-import { getKanjiByGradeFiltered } from '../data/kanji';
+import { allKanji, getKanjiByGradeFiltered } from '../data/kanji';
+import { homophoneSentences, practiceSentences } from '../data/practiceSentences';
 import type { Grade, Kanji, Question } from '../types';
 import { type PackLayout, type PackUnit, packQuestions } from './pagePacking';
-import { getSentencePlainText } from './sentenceRuby';
+import {
+  createAllowedKanjiSet,
+  createGradeAppropriateSentence,
+  normalizeReadingForRuby,
+} from './questionGenerator';
+import { getSentencePlainText, parseRubySentence } from './sentenceRuby';
 
 /**
  * 同音異字のグループ
@@ -16,50 +22,75 @@ interface HomophoneGroup {
   kanji: { char: string; context: string }[];
 }
 
-/**
- * 漢字プールから同音異字インデックスを構築
- * 読みごとに漢字をグループ化
- */
+// 熟語の一部を空欄にする場合は、残りの字の読みも一致する二字熟語だけを使う。
+const readingsByChar = new Map<string, Set<string>>();
+for (const kanji of allKanji) {
+  const readings = readingsByChar.get(kanji.char) ?? new Set<string>();
+  for (const value of [...kanji.readings.on, ...kanji.readings.kun]) {
+    const reading = normalizeReadingForRuby(value);
+    if (reading) readings.add(reading);
+  }
+  readingsByChar.set(kanji.char, readings);
+}
+
+function matchesReading(sentence: string, char: string, reading: string) {
+  const parsed = parseRubySentence(sentence);
+  if (!parsed || parsed.plain.split(char).length !== 2) return false;
+  const index = parsed.plain.indexOf(char);
+  const group = parsed.groups.find((g) => g.start <= index && index < g.start + g.length);
+  if (!group) return false;
+  const { start, length, reading: ruby } = group;
+  if (length === 1) {
+    return (
+      reading.startsWith(ruby) && parsed.plain.startsWith(reading.slice(ruby.length), start + 1)
+    );
+  }
+  if (length !== 2) return false;
+  if (start === index) {
+    return (
+      ruby.startsWith(reading) &&
+      readingsByChar.get(parsed.plain[index + 1])?.has(ruby.slice(reading.length))
+    );
+  }
+  return (
+    ruby.endsWith(reading) &&
+    readingsByChar.get(parsed.plain[start])?.has(ruby.slice(0, -reading.length))
+  );
+}
+
+/** 見出しの読みでその字を使う例文だけを登録する。 */
 export function buildHomophoneIndex(
   kanjiPool: Kanji[],
 ): Map<string, { char: string; context: string }[]> {
   const index = new Map<string, { char: string; context: string }[]>();
+  const allowedByGrade = new Map<Grade, Set<string>>();
 
   for (const kanji of kanjiPool) {
-    // 音読みをインデックスに追加
-    for (const onReading of kanji.readings.on) {
-      // 例文から文脈を取得
-      const context =
-        (kanji.sentences[0] && getSentencePlainText(kanji.sentences[0])) ||
-        kanji.examples[0]?.word ||
-        kanji.char;
-
-      if (!index.has(onReading)) {
-        index.set(onReading, []);
-      }
-      index.get(onReading)!.push({ char: kanji.char, context });
-    }
-
-    // 訓読みもインデックスに追加（送りがなを除去した形で）
-    for (const kunReading of kanji.readings.kun) {
-      // 送りがな（.以降）を除去
-      const baseReading = kunReading.split('.')[0] || kunReading;
-      const context =
-        (kanji.sentences[0] && getSentencePlainText(kanji.sentences[0])) ||
-        kanji.examples[0]?.word ||
-        kanji.char;
-
-      if (!index.has(baseReading)) {
-        index.set(baseReading, []);
-      }
-      // 重複を避ける
-      const existing = index.get(baseReading)!;
-      if (!existing.some((item) => item.char === kanji.char)) {
-        existing.push({ char: kanji.char, context });
-      }
+    const allowed = allowedByGrade.get(kanji.grade) ?? createAllowedKanjiSet(kanji.grade);
+    allowedByGrade.set(kanji.grade, allowed);
+    const sources = [
+      ...(homophoneSentences[kanji.char] ?? []),
+      ...(practiceSentences[kanji.char] ?? kanji.sentences),
+    ];
+    const contexts = sources.flatMap((source) => {
+      const sentence = createGradeAppropriateSentence(source, kanji, allowed, {
+        allowNounPhrase: true,
+      });
+      return sentence ? [sentence] : [];
+    });
+    for (const value of [...kanji.readings.on, ...kanji.readings.kun]) {
+      const heading = value.replaceAll('.', '');
+      const reading = normalizeReadingForRuby(heading);
+      if (!reading) continue;
+      const sentence = contexts.find((s) => matchesReading(s, kanji.char, reading));
+      if (!sentence) continue;
+      const context = getSentencePlainText(sentence);
+      const entries = index.get(heading) ?? [];
+      if (entries.some((item) => item.char === kanji.char)) continue;
+      entries.push({ char: kanji.char, context });
+      index.set(heading, entries);
     }
   }
-
   return index;
 }
 
@@ -115,7 +146,8 @@ export function generateHomophoneQuestions(
   const kanjiPool = getKanjiByGradeFiltered([grade], excludedChars);
   const groups = extractHomophoneGroups(buildHomophoneIndex(kanjiPool));
 
-  // 選択肢の漢字はすべて答えになるため、同じ漢字を含む別の読みは同じページに置かない
+  // 「研□」と「□究」のように、別の設問の例文から答えが分かる組合せを避ける。
+  const answerChars = new Set(groups.flatMap((group) => group.kanji.map((item) => item.char)));
   const units: PackUnit<Question>[] = groups.flatMap((group) => {
     // グループの最初の漢字を正解として使用
     const targetKanji = kanjiPool.find((k) => k.char === group.kanji[0].char);
@@ -127,7 +159,9 @@ export function generateHomophoneQuestions(
     return [
       {
         id: group.reading,
-        keys: group.kanji.map((item) => item.char),
+        keys: group.kanji.flatMap(({ context }) =>
+          Array.from(context).filter((char) => answerChars.has(char)),
+        ),
         variants: [
           {
             kanji: targetKanji,

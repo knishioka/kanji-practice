@@ -179,6 +179,7 @@ test.describe('ビジュアルリグレッションテスト', () => {
 
     // A4ページのスクリーンショットを撮影
     const a4Page = page.locator('.a4-page').first();
+    await page.emulateMedia({ media: 'print' });
     await expect(a4Page).toHaveScreenshot('a4-page-default.png', {
       maxDiffPixels: 100,
     });
@@ -188,14 +189,14 @@ test.describe('ビジュアルリグレッションテスト', () => {
     await stabilizeSnapshot(page);
     await page.goto('/');
 
-    // 書き練習モードに変更（buttonに変更）
-    await page.click('button:has-text("書き練習")');
+    await page.getByRole('button', { name: /9級 書き取り/ }).click();
     await disableRandomQuestions(page);
 
     await page.click('button:has-text("問題を生成")');
     await page.waitForSelector('.a4-page');
 
     const a4Page = page.locator('.a4-page').first();
+    await page.emulateMedia({ media: 'print' });
     await expect(a4Page).toHaveScreenshot('a4-page-writing-mode.png', {
       maxDiffPixels: 100,
     });
