@@ -2,8 +2,10 @@ import { ROW_LAYOUT } from '../../constants/print';
 import type { Question } from '../../types';
 import { getHighlightedQuizStroke } from '../../utils/kanjiVG';
 import { getStrokeQuizLayout } from '../../utils/layout';
+import { VerticalText } from './VerticalText';
 
 interface Props {
+  vertical?: boolean;
   question: Question;
   questionNumber: number;
   cellSize: number;
@@ -26,18 +28,30 @@ function AnswerBox({ size, label }: { size: number; label: string }) {
 }
 
 /** 筆順・画数クイズ: 太い画は何画目か、この字は全部で何画か。 */
-export function StrokeQuizQuestion({ question, questionNumber, cellSize }: Props) {
+export function StrokeQuizQuestion({
+  question,
+  questionNumber,
+  cellSize,
+  vertical = false,
+}: Props) {
   const kanji = question.kanji.char;
   const quiz = getHighlightedQuizStroke(question.strokeQuiz);
   const { labelSize, boxSize, fallbackSize, cellGap, groupGap } = getStrokeQuizLayout(
     cellSize,
     quiz !== null,
   );
-  const labelStyle = { fontSize: `${labelSize}mm` };
+  const label = (text: string) => (
+    <span className="text-gray-700" style={{ fontSize: `${labelSize}mm` }}>
+      {vertical ? <VerticalText text={text} size={labelSize} /> : text}
+    </span>
+  );
+  const groupClass = vertical ? 'flex flex-col items-center' : 'flex items-center shrink-0';
 
   return (
     <div
-      className="flex items-center mb-3 avoid-break"
+      className={
+        vertical ? 'flex flex-col items-center text-center' : 'flex items-center mb-3 avoid-break'
+      }
       style={{ gap: `${ROW_LAYOUT.GAP_MM}mm` }}
       data-testid="stroke-quiz-row"
     >
@@ -87,27 +101,23 @@ export function StrokeQuizQuestion({ question, questionNumber, cellSize }: Props
         )}
       </div>
       {quiz && (
-        <div className="flex items-center shrink-0" style={{ gap: `${cellGap}mm` }}>
-          <span className="text-gray-700" style={labelStyle}>
-            太い線は
-          </span>
+        <div className={groupClass} style={{ gap: `${cellGap}mm` }}>
+          {label('太い線は')}
           <AnswerBox size={boxSize} label="何画目" />
-          <span className="text-gray-700" style={labelStyle}>
-            画目
-          </span>
+          {label('画目')}
         </div>
       )}
       <div
-        className="flex items-center shrink-0"
-        style={{ gap: `${cellGap}mm`, marginLeft: `${groupGap}mm` }}
+        className={groupClass}
+        style={{
+          gap: `${cellGap}mm`,
+          marginInlineStart: vertical ? undefined : `${groupGap}mm`,
+          marginTop: vertical ? `${groupGap}mm` : undefined,
+        }}
       >
-        <span className="text-gray-700" style={labelStyle}>
-          全部で
-        </span>
+        {label('全部で')}
         <AnswerBox size={boxSize} label="総画数" />
-        <span className="text-gray-700" style={labelStyle}>
-          画
-        </span>
+        {label('画')}
       </div>
     </div>
   );

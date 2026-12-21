@@ -16,6 +16,7 @@ const settings: Settings = {
   practiceColumns: 6,
   sentencePracticeRows: 2,
   questionColumns: 2,
+  writingDirection: 'horizontal',
   showHint: false,
   showAnswerSheet: false,
   title: '練習',

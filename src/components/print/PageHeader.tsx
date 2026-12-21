@@ -1,6 +1,7 @@
 import type { PrintMode } from '../../types';
 
 interface Props {
+  vertical?: boolean;
   title: string;
   mode: PrintMode;
   date: string;
@@ -29,7 +30,18 @@ const modeDescriptions: Record<PrintMode, string> = {
   miniTest: '漢検風ミニテスト',
 };
 
+const verticalDescriptions: Partial<Record<PrintMode, string>> = {
+  reading: 'ことばの よみを ひらがなで かきましょう',
+  writing: '□に入る漢字を、下のマスに書きましょう',
+  sentenceWriting: '□に、右のよみの漢字を書きましょう',
+  confusable: '上の□にまちがった字、下の□に正しい字を書きましょう',
+  antonym: '対義語・類義語を書き、下のマスで練習しましょう',
+  readingWriting: '右にことばのよみを書き、左で漢字を練習しましょう',
+  sentence: '右の文を、左のマスに書き写しましょう',
+};
+
 export function PageHeader({
+  vertical = false,
   title,
   mode,
   date,
@@ -41,21 +53,20 @@ export function PageHeader({
 }: Props) {
   if (isFirstPage) {
     const hasHeaderFields = showDateField || showNameField;
+    const compact = mode === 'miniTest' || vertical;
 
     return (
       <div className="flex justify-between items-start mb-4 border-b pb-3">
-        <div className={mode === 'miniTest' ? 'min-w-0' : undefined}>
-          <h1
-            className={`text-xl font-bold${mode === 'miniTest' ? ' line-clamp-2 break-all' : ''}`}
-          >
+        <div className={compact ? 'min-w-0' : undefined}>
+          <h1 className={`text-xl font-bold${compact ? ' line-clamp-2 break-all' : ''}`}>
             {title}
           </h1>
-          <p className="text-sm text-gray-600 mt-1">{modeDescriptions[mode]}</p>
+          <p className="text-sm text-gray-600 mt-1">
+            {(vertical && verticalDescriptions[mode]) || modeDescriptions[mode]}
+          </p>
         </div>
         {hasHeaderFields && (
-          <div
-            className={`text-right text-sm${mode === 'miniTest' ? ' max-w-48 shrink-0 truncate' : ''}`}
-          >
+          <div className={`text-right text-sm${compact ? ' max-w-48 shrink-0 truncate' : ''}`}>
             {showDateField && (
               <div className="text-gray-500">
                 {dateLabel && <span className="text-xs text-gray-400 mr-2">{dateLabel}</span>}
@@ -64,7 +75,7 @@ export function PageHeader({
             )}
             {showNameField && (
               <div
-                className={`mt-2 border-b border-gray-400 text-left ${mode === 'miniTest' ? 'w-48 truncate' : 'w-32'}`}
+                className={`mt-2 border-b border-gray-400 text-left ${compact ? 'w-48 truncate' : 'w-32'}`}
               >
                 {nameLabel && (
                   <span className="text-xs text-gray-400 relative -top-1">{nameLabel}</span>
@@ -79,8 +90,8 @@ export function PageHeader({
 
   return (
     <div className="flex justify-between items-center mb-3 text-sm text-gray-500">
-      <span>{title}</span>
-      <span>{date}</span>
+      <span className={vertical ? 'truncate' : undefined}>{title}</span>
+      <span className={vertical ? 'shrink-0' : undefined}>{date}</span>
     </div>
   );
 }

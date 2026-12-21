@@ -20,6 +20,7 @@ const baseSettings: Settings = {
   practiceColumns: 3,
   sentencePracticeRows: SENTENCE_LAYOUT.DEFAULT_PRACTICE_ROWS,
   questionColumns: 2,
+  writingDirection: 'vertical',
   showHint: false,
   showAnswerSheet: false,
   title: 'カスタム設定',

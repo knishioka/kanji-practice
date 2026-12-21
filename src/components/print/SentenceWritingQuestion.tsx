@@ -1,5 +1,6 @@
 import { ROW_LAYOUT, SENTENCE_WRITING_LAYOUT } from '../../constants/print';
 import type { Question } from '../../types';
+import { getPromptFontSizes } from '../../utils/layout';
 import {
   type ClozeSegment,
   getClozeSegmentWidth,
@@ -20,16 +21,21 @@ function ClozeColumn({ segment, cellSize }: { segment: ClozeSegment; cellSize: n
   const { TEXT_RATIO, RUBY_RATIO, RUBY_ROW_RATIO, BOX_RATIO, BOX_GAP_MM } = SENTENCE_WRITING_LAYOUT;
   const boxSize = cellSize * BOX_RATIO;
   const reading = segment.kind === 'text' ? '' : segment.reading;
+  const width = getClozeSegmentWidth(segment, cellSize);
+  const size = getPromptFontSizes(
+    width,
+    segment.kind === 'blank' ? '' : segment.text,
+    reading,
+    cellSize * TEXT_RATIO,
+    cellSize * RUBY_RATIO,
+  );
   return (
-    <div
-      className="flex flex-col items-center shrink-0"
-      style={{ width: `${getClozeSegmentWidth(segment, cellSize)}mm` }}
-    >
+    <div className="flex flex-col items-center shrink-0" style={{ width: `${width}mm` }}>
       <div
         className={`whitespace-nowrap leading-none flex items-end ${
           segment.kind === 'blank' ? 'text-black' : 'text-gray-600'
         }`}
-        style={{ height: `${cellSize * RUBY_ROW_RATIO}mm`, fontSize: `${cellSize * RUBY_RATIO}mm` }}
+        style={{ height: `${cellSize * RUBY_ROW_RATIO}mm`, fontSize: `${size.reading}mm` }}
       >
         {reading}
       </div>
@@ -51,7 +57,7 @@ function ClozeColumn({ segment, cellSize }: { segment: ClozeSegment; cellSize: n
       ) : (
         <div
           className="font-textbook flex items-center leading-none whitespace-nowrap"
-          style={{ height: `${boxSize}mm`, fontSize: `${cellSize * TEXT_RATIO}mm` }}
+          style={{ height: `${boxSize}mm`, fontSize: `${size.word}mm` }}
         >
           {segment.text}
         </div>

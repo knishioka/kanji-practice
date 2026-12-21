@@ -71,6 +71,7 @@ const defaultSettings: Settings = {
   practiceColumns: calculateRecommendedPracticeColumns(CELL_SIZE.DEFAULT),
   sentencePracticeRows: SENTENCE_LAYOUT.DEFAULT_PRACTICE_ROWS,
   questionColumns: QUESTION_COLUMNS.DEFAULT,
+  writingDirection: 'horizontal',
   showHint: false,
   showAnswerSheet: false,
   title: '漢字練習プリント',
@@ -219,6 +220,7 @@ export const useStore = create<Store>()(
             reviewRatio: entry.settings.reviewRatio ?? 20,
             // 列の設定がない履歴は、1列で印刷したもの
             questionColumns: entry.settings.questionColumns ?? 1,
+            writingDirection: entry.settings.writingDirection ?? 'horizontal',
           },
           generationCounter: state.generationCounter + 1,
         })),
@@ -261,6 +263,8 @@ export const useStore = create<Store>()(
           state.settings.reviewRatio ??= 20;
           // v9 → v10: 対応モードは2列を初期値にする
           state.settings.questionColumns ??= QUESTION_COLUMNS.DEFAULT;
+          // v10 → v11: 既存のプリントは横書き
+          state.settings.writingDirection ??= 'horizontal';
         }
         // excludedKanjiがない場合は空オブジェクトを設定
         if (!state?.excludedKanji) {
@@ -280,6 +284,7 @@ export const useStore = create<Store>()(
             reviewRatio: entry.settings.reviewRatio ?? 20,
             // 列の設定がない履歴は、1列で印刷したもの
             questionColumns: entry.settings.questionColumns ?? 1,
+            writingDirection: entry.settings.writingDirection ?? 'horizontal',
           },
         }));
         // v5 → v6: 未選択なら従来どおり学年全体から出題
@@ -290,7 +295,7 @@ export const useStore = create<Store>()(
         state.reviewSchedule ??= {};
         return state;
       },
-      version: 10,
+      version: 11,
     },
   ),
 );

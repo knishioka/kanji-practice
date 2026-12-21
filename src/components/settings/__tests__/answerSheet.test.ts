@@ -17,6 +17,7 @@ const baseSettings: Settings = {
   practiceColumns: 6,
   sentencePracticeRows: SENTENCE_LAYOUT.DEFAULT_PRACTICE_ROWS,
   questionColumns: 2,
+  writingDirection: 'horizontal',
   showHint: false,
   showAnswerSheet: false,
   title: '漢字練習プリント',

@@ -149,6 +149,7 @@ export function PracticeHistory() {
             >
               <div className="text-sm font-medium">
                 {entry.grade}年生・{modeLabel}
+                {entry.settings.writingDirection === 'vertical' && '・縦書き'}
               </div>
               <div className="text-xs" style={{ color: 'var(--color-text-muted)' }}>
                 {new Date(entry.executedAt).toLocaleString()} ・ {entry.pageCount}ページ ・{' '}

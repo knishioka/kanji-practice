@@ -280,10 +280,14 @@ describe('全モードの生成結果（ページ単位）', () => {
   ];
 
   for (const [mode, generate] of generators) {
-    it(`${mode}: 2列を指定しても各列が紙面に収まり、別の問題と漢字を共有しない`, () => {
+    it.each([
+      'horizontal',
+      'vertical',
+    ] as const)(`${mode} %s: 2列・2段指定でも紙面に収まり、別の問題と漢字を共有しない`, (writingDirection) => {
       for (const grade of grades) {
         for (const cellSize of cellSizes) {
           const layout = createPageLayout(mode, cellSize, PAGE_COUNT, {
+            writingDirection,
             sentencePracticeRows: 2,
             questionColumns: 2,
           });

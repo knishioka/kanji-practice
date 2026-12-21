@@ -2,10 +2,16 @@ import { MINI_TEST_TOTAL_POINTS } from '../../constants/miniTest';
 import { MINI_TEST_LAYOUT, ROW_LAYOUT } from '../../constants/print';
 import type { Settings } from '../../types';
 import type { AnswerRow } from '../../utils/answerSheet';
-import { getMiniTestPromptSize, getQuestionColumnWidth } from '../../utils/layout';
+import {
+  getMiniTestPromptSize,
+  getQuestionColumnWidth,
+  getVerticalMiniTestLayout,
+  splitMiniTestRows,
+} from '../../utils/layout';
 import { PageFooter } from './PageFooter';
 import { PageHeader } from './PageHeader';
 import { QuestionColumns } from './QuestionColumns';
+import { VerticalWord } from './VerticalText';
 
 interface Props {
   rows: AnswerRow[];
@@ -101,6 +107,82 @@ function TestRows({ rows, showAnswers }: { rows: AnswerRow[]; showAnswers: boole
   );
 }
 
+function HorizontalTestColumns({ rows }: { rows: AnswerRow[] }) {
+  const [left, right] = splitMiniTestRows(rows);
+  return (
+    <QuestionColumns
+      left={<TestRows rows={left} showAnswers={false} />}
+      right={<TestRows rows={right} showAnswers={false} />}
+    />
+  );
+}
+
+function VerticalTestRows({
+  rows,
+  section,
+  mixed,
+}: {
+  rows: AnswerRow[];
+  section: 'reading' | 'writing';
+  mixed: boolean;
+}) {
+  const { bands, width, height, promptHeight } = getVerticalMiniTestLayout(section, mixed, rows);
+  const {
+    VERTICAL_BAND_GAP_MM,
+    VERTICAL_LABEL_HEIGHT_MM,
+    WRITING_BOX_MM,
+    READING_HEIGHT_MM,
+    READING_WIDTH_MM,
+  } = MINI_TEST_LAYOUT;
+  return (
+    <div className="flex flex-col" style={{ gap: `${VERTICAL_BAND_GAP_MM}mm` }}>
+      {bands.map((band, i) => (
+        <ol
+          key={i}
+          className="flex flex-row-reverse justify-around"
+          data-testid="vertical-band"
+          style={{ height: `${height}mm` }}
+        >
+          {band.map((row) => (
+            <li
+              key={row.questionNumber}
+              value={row.questionNumber}
+              data-question-number={row.questionNumber}
+              className="flex flex-col items-center text-xs shrink-0"
+              style={{ width: `${width}mm` }}
+            >
+              <span style={{ height: `${VERTICAL_LABEL_HEIGHT_MM}mm` }}>
+                {row.questionNumber}.{' '}
+                <span className="text-[10px] text-gray-600">{row.miniTest?.points}点</span>
+              </span>
+              <VerticalWord
+                text={row.prompt}
+                reading={row.miniTest?.promptReading}
+                size={MINI_TEST_LAYOUT.VERTICAL_WORD_MM}
+                rubySize={MINI_TEST_LAYOUT.VERTICAL_RUBY_MM}
+                length={promptHeight}
+              />
+              {section === 'reading' ? (
+                <span
+                  data-testid="reading-line"
+                  className="mt-auto border-r border-gray-500"
+                  style={{ width: `${READING_HEIGHT_MM}mm`, height: `${READING_WIDTH_MM}mm` }}
+                />
+              ) : (
+                <span
+                  data-testid="writing-box"
+                  className="mt-auto border border-gray-700"
+                  style={{ width: `${WRITING_BOX_MM}mm`, height: `${WRITING_BOX_MM}mm` }}
+                />
+              )}
+            </li>
+          ))}
+        </ol>
+      ))}
+    </div>
+  );
+}
+
 export function MiniTestPage({
   rows,
   settings,
@@ -110,6 +192,7 @@ export function MiniTestPage({
   totalPages = 1,
 }: Props) {
   const separateSections = totalPages > 1;
+  const vertical = !showAnswers && settings.writingDirection === 'vertical';
   return (
     <div
       className="a4-page mx-auto shadow-lg print:shadow-none page-break flex flex-col"
@@ -135,34 +218,40 @@ export function MiniTestPage({
           <p>合格ライン 70点（練習の目安）</p>
         </div>
       )}
-      <div className="flex justify-between">
+      <div className={vertical ? 'flex flex-col gap-2' : 'flex justify-between'}>
         {sections.map((section) => {
           const sectionRows = rows.filter((row) => row.miniTest?.section === section.key);
           if (!sectionRows.length) return null;
-          const middle = Math.ceil(sectionRows.length / MINI_TEST_LAYOUT.COLUMNS);
           return (
             <section
               key={section.key}
               data-section={section.key}
-              className={separateSections ? 'w-full' : 'shrink-0'}
+              className={separateSections || vertical ? 'w-full' : 'shrink-0'}
               style={
-                separateSections
+                separateSections || vertical
                   ? undefined
                   : { width: `${getQuestionColumnWidth(MINI_TEST_LAYOUT.COLUMNS)}mm` }
               }
             >
               <div className="flex items-baseline gap-3 border-b pb-1.5 mb-1">
                 <h2 className="font-bold shrink-0">{section.label}</h2>
-                {!showAnswers && <p className="text-xs">{section.instruction}</p>}
+                {!showAnswers && (
+                  <p className="text-xs">
+                    {vertical ? section.instruction.replace('右の', '下の') : section.instruction}
+                  </p>
+                )}
                 <span className="ml-auto text-xs shrink-0">
                   {sectionRows.reduce((total, row) => total + (row.miniTest?.points ?? 0), 0)}点分
                 </span>
               </div>
-              {separateSections ? (
-                <QuestionColumns
-                  left={<TestRows rows={sectionRows.slice(0, middle)} showAnswers={false} />}
-                  right={<TestRows rows={sectionRows.slice(middle)} showAnswers={false} />}
+              {vertical ? (
+                <VerticalTestRows
+                  rows={sectionRows}
+                  section={section.key}
+                  mixed={!separateSections}
                 />
+              ) : separateSections ? (
+                <HorizontalTestColumns rows={sectionRows} />
               ) : (
                 <TestRows rows={sectionRows} showAnswers={showAnswers} />
               )}

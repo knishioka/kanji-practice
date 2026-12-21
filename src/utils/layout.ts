@@ -9,6 +9,7 @@ import {
   ANSWER_SHEET_LAYOUT,
   ANTONYM_LAYOUT,
   CONFUSABLE_LAYOUT,
+  HOMOPHONE_LAYOUT,
   MINI_TEST_LAYOUT,
   PAGE_LAYOUT,
   PRACTICE_COLUMNS,
@@ -20,15 +21,19 @@ import {
   STROKE_ORDER_LAYOUT,
   STROKE_QUIZ_LAYOUT,
   STROKE_STEPS_LAYOUT,
+  VERTICAL_LAYOUT,
   WRITING_MODE_SAFE_WIDTH_MM,
 } from '../constants/print';
-import type { PrintMode, Question, QuestionColumnCount } from '../types';
+import type { PrintMode, Question, QuestionColumnCount, Settings } from '../types';
+import { buildFuriganaGroups } from './furigana';
 import {
   getHomophoneOptionHeight,
   getHomophoneOptionLines,
   type HomophoneToken,
+  tokenizeContext,
 } from './homophoneLines';
 import { usesKanjiVG } from './kanjiVG';
+import { wrapIntoLines } from './lineBreak';
 import { getSentenceWritingSegments, splitClozeLines } from './sentenceCloze';
 import { getSentencePlainText } from './sentenceRuby';
 import { pxToMm } from './units';
@@ -38,6 +43,7 @@ import { pxToMm } from './units';
  * モード固有のパラメータを受け取るために使用
  */
 export interface LayoutOptions {
+  writingDirection?: Settings['writingDirection'];
   /** 例文写経モードの練習行数（省略時は1で現状互換） */
   sentencePracticeRows?: number;
   /** 問題を並べる列の数（省略時は1。2列に対応しないモードでは無視する） */
@@ -89,12 +95,18 @@ export function getMiniTestPromptSize(prompt: string, reading: string | undefine
   return getPromptFontSizes(width, prompt, reading, key ? 3.8 : 5.5);
 }
 
-function getPromptFontSizes(width: number, word: string, reading: string | undefined, max: number) {
+export function getPromptFontSizes(
+  width: number,
+  word: string,
+  reading: string | undefined,
+  max: number,
+  maxReading = max * 0.6,
+) {
   // 代替フォントの字幅と端数の丸めに備え、欄いっぱいになる語では1字につき1px空ける。
   const fit = (length: number, limit: number) => Math.min(limit, width / length - pxToMm(1));
   return {
-    word: fit(word.length, max),
-    reading: fit(reading?.length || 1, max * 0.6),
+    word: fit(word.length || 1, max),
+    reading: fit(reading?.length || 1, maxReading),
   };
 }
 
@@ -310,12 +322,177 @@ export function getPageContentHeight(pageIndex: number, titleLines = 1, mode?: P
   );
 }
 
-/** 問題をページに詰めるための寸法（ページ数・各ページの高さ・1問の高さ）。 */
+/** 縦書きの1段の長さ。段組みのときは中央の余白を先に引く。 */
+export function getVerticalBandHeight(mode: PrintMode, bands: QuestionColumnCount) {
+  const height = getPageContentHeight(0, VERTICAL_LAYOUT.MAX_TITLE_LINES, mode);
+  return (height - VERTICAL_LAYOUT.SAFETY_MM - (bands - 1) * QUESTION_COLUMNS.GAP_MM) / bands;
+}
+
+/** 縦書きは1字ずつ正方形に配置する。長い語やルビだけを縮小する。 */
+export function fitVerticalText(text: string, size: number, length: number) {
+  return Math.min(size, length / Math.max(1, Array.from(text).length));
+}
+
+export function getVerticalStepSize(cellSize: number, count: number) {
+  return Math.min(
+    getStrokeStepSize(cellSize),
+    (VERTICAL_LAYOUT.STEP_COLUMN_HEIGHT_MM + ROW_LAYOUT.CELL_GAP_MM) / Math.max(count, 1) -
+      ROW_LAYOUT.CELL_GAP_MM,
+  );
+}
+
+/** 語の途中でルビを切らず、句読点を次の行の先頭にしない。 */
+export function getVerticalSentenceLines(sentence: string, cellSize: number) {
+  const chars = Array.from(getSentencePlainText(sentence));
+  const groups = new Map(buildFuriganaGroups(sentence).map((group) => [group.start, group]));
+  const words = [];
+  for (let i = 0; i < chars.length; ) {
+    const group = groups.get(i);
+    const length = group?.length ?? 1;
+    words.push({ start: i, chars: chars.slice(i, i + length), reading: group?.reading });
+    i += length;
+  }
+  return wrapIntoLines(
+    words,
+    getVerticalBandHeight('sentence', 1) - ROW_LAYOUT.NUMBER_WIDTH_MM - ROW_LAYOUT.GAP_MM,
+    (word) => word.chars.length * cellSize,
+    (word) => word.chars[0],
+  );
+}
+
+export function getVerticalPracticeRows(
+  cellSize: number,
+  requested: number = SENTENCE_LAYOUT.MIN_PRACTICE_ROWS,
+) {
+  return Math.min(requested, calculateMaxSentencePracticeRows(cellSize, 'vertical'));
+}
+
+export function getVerticalReadingLayout(bandHeight: number, cellSize: number) {
+  const available = bandHeight - ROW_LAYOUT.NUMBER_WIDTH_MM - 3 * ROW_LAYOUT.GAP_MM - cellSize;
+  const line = Math.min(
+    VERTICAL_LAYOUT.READING_LINE_MM * 2,
+    Math.max(VERTICAL_LAYOUT.READING_LINE_MM, available * 0.6),
+  );
+  return { line, word: Math.min(cellSize * VERTICAL_LAYOUT.PROMPT_LENGTH_RATIO, available - line) };
+}
+
+export function getVerticalHomophone(
+  option: { kanji: string; context: string },
+  cellSize: number,
+  bandHeight: number,
+) {
+  const tokens = tokenizeContext(option.context, option.kanji);
+  const blanks = tokens.filter((token) => token.kind === 'blank').length;
+  const box = cellSize * HOMOPHONE_LAYOUT.BLANK_RATIO;
+  const remaining =
+    bandHeight -
+    ROW_LAYOUT.NUMBER_WIDTH_MM -
+    ROW_LAYOUT.GAP_MM -
+    VERTICAL_LAYOUT.OPTION_LABEL_MM -
+    blanks * box;
+  const size = Math.min(
+    cellSize * HOMOPHONE_LAYOUT.FONT_RATIO,
+    remaining / Math.max(1, tokens.length - blanks),
+  );
+  return { tokens, box, size };
+}
+
+/** 縦書きの問題が段内で使う幅。描画・改ページとも同じ寸法を使う。 */
+function getVerticalWidth(
+  mode: PrintMode,
+  size: number,
+  bands: QuestionColumnCount,
+  options?: LayoutOptions,
+  question?: Question,
+) {
+  const gap = VERTICAL_LAYOUT.COLUMN_GAP_MM;
+  switch (mode) {
+    case 'sentence': {
+      const lines = question ? getVerticalSentenceLines(question.sentence ?? '', size).length : 1;
+      return (
+        lines *
+        (size *
+          (1 +
+            SENTENCE_LAYOUT.FURIGANA_PADDING_RATIO +
+            getVerticalPracticeRows(size, options?.sentencePracticeRows)) +
+          gap)
+      );
+    }
+    case 'sentenceWriting': {
+      const lines = question
+        ? splitClozeLines(
+            getSentenceWritingSegments(question),
+            size,
+            getVerticalBandHeight(mode, bands),
+          ).length
+        : 1;
+      return (
+        lines *
+          size *
+          (SENTENCE_WRITING_LAYOUT.BOX_RATIO + SENTENCE_WRITING_LAYOUT.RUBY_ROW_RATIO) +
+        (lines - 1) * SENTENCE_WRITING_LAYOUT.LINE_GAP_MM +
+        gap
+      );
+    }
+    case 'homophone':
+      return (
+        size *
+          ((question?.homophoneQuestion?.options.length ?? QUESTION_HEIGHT.homophone.MAX_OPTIONS) +
+            HOMOPHONE_LAYOUT.HEAD_LINE_RATIO) +
+        gap
+      );
+    case 'readingWriting':
+      return 2 * size + gap * 2;
+    case 'strokeSteps':
+      return size + getVerticalStepSize(size, question?.kanji.strokeCount ?? 1) + gap * 2;
+    default:
+      return size + gap;
+  }
+}
+
+/** 横書きは左右の列、縦書きは上下の段に、問題番号を保って順に配分する。 */
+export function splitMiniTestRows<T>(
+  rows: readonly T[],
+  groups: number = MINI_TEST_LAYOUT.COLUMNS,
+): T[][] {
+  if (!rows.length) return [];
+  const perGroup = Math.ceil(rows.length / groups);
+  return Array.from({ length: groups }, (_, i) => rows.slice(i * perGroup, (i + 1) * perGroup));
+}
+
+export function getVerticalMiniTestLayout<T>(
+  section: 'reading' | 'writing',
+  mixed: boolean,
+  rows: readonly T[],
+) {
+  const m = MINI_TEST_LAYOUT;
+  const reading = section === 'reading';
+  const columns = reading ? m.VERTICAL_READING_COLUMNS : m.VERTICAL_WRITING_COLUMNS;
+  const height = reading
+    ? mixed
+      ? m.VERTICAL_MIXED_READING_HEIGHT_MM
+      : m.VERTICAL_READING_HEIGHT_MM
+    : mixed
+      ? m.VERTICAL_MIXED_WRITING_HEIGHT_MM
+      : m.VERTICAL_WRITING_HEIGHT_MM;
+  return {
+    bands: splitMiniTestRows(rows, Math.ceil(rows.length / columns)),
+    height,
+    width: A4.SAFE_CONTENT_WIDTH_MM / columns,
+    promptHeight:
+      height -
+      m.VERTICAL_LABEL_HEIGHT_MM -
+      m.GAP_MM -
+      (reading ? m.READING_WIDTH_MM : m.WRITING_BOX_MM),
+  };
+}
+
+/** 横書きは高さ、縦書きは幅を使って問題を詰める。 */
 export interface PageLayout {
   pageCount: number;
   /** 1ページの列の数 */
   columns: QuestionColumnCount;
-  /** 1列の高さ(mm) */
+  /** 1列の高さ、縦書きでは1段の幅(mm) */
   capacity: (pageIndex: number) => number;
   heightOf: (question: Question) => number;
 }
@@ -326,9 +503,18 @@ export function createPageLayout(
   pageCount: number,
   options?: LayoutOptions & { titleLines?: number },
 ): PageLayout {
+  const columns = getQuestionColumnCount(mode, cellSize, options?.questionColumns);
+  if (options?.writingDirection === 'vertical') {
+    return {
+      pageCount: Math.max(1, pageCount),
+      columns,
+      capacity: () => A4.SAFE_CONTENT_WIDTH_MM,
+      heightOf: (question) => getVerticalWidth(mode, cellSize, columns, options, question),
+    };
+  }
   return {
     pageCount: Math.max(1, pageCount),
-    columns: getQuestionColumnCount(mode, cellSize, options?.questionColumns),
+    columns,
     capacity: (pageIndex) => getPageContentHeight(pageIndex, options?.titleLines, mode),
     heightOf: (question) => getQuestionHeight(question, mode, cellSize, options),
   };
@@ -349,6 +535,16 @@ export function calculateRowsPerPage(
   pageIndex = 0,
 ): number {
   if (mode === 'miniTest') return MINI_TEST_PAGE_CAPACITY;
+  if (options?.writingDirection === 'vertical') {
+    const bands = getQuestionColumnCount(mode, cellSize, options.questionColumns);
+    return (
+      bands *
+      Math.max(
+        1,
+        Math.floor(A4.SAFE_CONTENT_WIDTH_MM / getVerticalWidth(mode, cellSize, bands, options)),
+      )
+    );
+  }
   const rowsPerColumn = Math.max(
     1,
     Math.floor(
@@ -396,7 +592,23 @@ export function calculateAnswerRowsPerPage(title: string): number {
  * @param cellSize - マスサイズ (mm)
  * @returns 練習行数の上限 (≧ MIN_PRACTICE_ROWS)
  */
-export function calculateMaxSentencePracticeRows(cellSize: number): number {
+export function calculateMaxSentencePracticeRows(
+  cellSize: number,
+  direction: Settings['writingDirection'] = 'horizontal',
+): number {
+  if (direction === 'vertical') {
+    // お手本と練習欄を2組分確保し、長い例文の折り返しにも使う。
+    const width =
+      A4.SAFE_CONTENT_WIDTH_MM / SENTENCE_LAYOUT.MIN_QUESTIONS_PER_PAGE -
+      VERTICAL_LAYOUT.COLUMN_GAP_MM;
+    return Math.max(
+      SENTENCE_LAYOUT.MIN_PRACTICE_ROWS,
+      Math.min(
+        SENTENCE_LAYOUT.EDU_MAX_PRACTICE_ROWS,
+        Math.floor(width / cellSize - 1 - SENTENCE_LAYOUT.FURIGANA_PADDING_RATIO),
+      ),
+    );
+  }
   const availableHeight = getPageContentHeight(0);
   const baseRatio = SENTENCE_LAYOUT.FURIGANA_PADDING_RATIO + SENTENCE_LAYOUT.EXAMPLE_ROW_RATIO;
   const heightForOne =

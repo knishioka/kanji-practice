@@ -9,6 +9,11 @@ import { mmToPx, pxToMm } from './units';
  */
 function convertOklchColors(element: HTMLElement): void {
   const allElements = element.querySelectorAll('*');
+  // 罫線やなぞり書きの濃淡を保つため、ブラウザの sRGB キャンバスで色ごとに一度だけ変換する。
+  const canvas = element.ownerDocument.createElement('canvas');
+  canvas.width = canvas.height = 1;
+  const context = canvas.getContext('2d', { willReadFrequently: true });
+  const converted = new Map<string, string>();
 
   allElements.forEach((el) => {
     if (el instanceof HTMLElement) {
@@ -18,13 +23,17 @@ function convertOklchColors(element: HTMLElement): void {
       // 主要なカラープロパティをチェック
       ['color', 'background-color', 'border-color', 'outline-color'].forEach((prop) => {
         const value = computedStyle.getPropertyValue(prop);
-        if (value && value.includes('oklch')) {
-          // oklchが含まれる場合、安全な色に置き換え
-          if (prop === 'background-color') {
-            style.setProperty(prop, 'transparent');
-          } else {
-            style.setProperty(prop, '#000000');
+        if (value.includes('oklch') && context) {
+          let rgb = converted.get(value);
+          if (!rgb) {
+            context.clearRect(0, 0, 1, 1);
+            context.fillStyle = value;
+            context.fillRect(0, 0, 1, 1);
+            const [r, g, b, a] = context.getImageData(0, 0, 1, 1).data;
+            rgb = `rgba(${r}, ${g}, ${b}, ${a / 255})`;
+            converted.set(value, rgb);
           }
+          style.setProperty(prop, rgb);
         }
       });
     }

@@ -8,7 +8,7 @@ import { wrapIntoLines } from './lineBreak';
 export type HomophoneToken = { kind: 'text'; text: string } | { kind: 'blank' };
 
 /** 文脈の中の漢字を空欄に置き換える。漢字が含まれなければ、先頭に空欄を置く。 */
-function tokenizeContext(context: string, kanji: string): HomophoneToken[] {
+export function tokenizeContext(context: string, kanji: string): HomophoneToken[] {
   const chars = Array.from(context);
   const tokens = chars.map<HomophoneToken>((char) =>
     char === kanji ? { kind: 'blank' } : { kind: 'text', text: char },
