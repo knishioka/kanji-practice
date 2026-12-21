@@ -31,6 +31,7 @@ import {
   getVerticalBandHeight,
   getVerticalMiniTestLayout,
   getVerticalSentenceLines,
+  splitMiniTestRows,
 } from '../layout';
 
 describe('layout utilities', () => {
@@ -56,13 +57,29 @@ describe('layout utilities', () => {
     });
     it('25問までの混合用紙と50問用の用紙の両方で解答欄の場所を確保する', () => {
       for (const mixed of [true, false]) {
-        const reading = getVerticalMiniTestLayout('reading', mixed);
-        const writing = getVerticalMiniTestLayout('writing', mixed);
+        const reading = getVerticalMiniTestLayout('reading', mixed, []);
+        const writing = getVerticalMiniTestLayout('writing', mixed, []);
         expect(reading.width).toBeGreaterThanOrEqual(12);
         expect(reading.height - reading.promptHeight).toBeGreaterThanOrEqual(50);
         expect(writing.width).toBeGreaterThanOrEqual(15);
         expect(writing.height - writing.promptHeight).toBeGreaterThanOrEqual(15);
       }
+    });
+    it('ミニテストは番号を保ち、縦書きの読みを最大13問、書きを最大9問ずつに分ける', () => {
+      const rows = Array.from({ length: 25 }, (_, i) => i + 1);
+      const reading = getVerticalMiniTestLayout('reading', false, rows).bands;
+      const writing = getVerticalMiniTestLayout('writing', false, rows).bands;
+      expect(reading.map((band) => band.length)).toEqual([13, 12]);
+      expect(writing.map((band) => band.length)).toEqual([9, 9, 7]);
+      expect(reading.flat()).toEqual(rows);
+      expect(writing.flat()).toEqual(rows);
+      expect(splitMiniTestRows(rows)).toEqual(reading);
+      expect(
+        getVerticalMiniTestLayout('writing', true, rows.slice(0, 12)).bands.map(
+          (band) => band.length,
+        ),
+      ).toEqual([6, 6]);
+      expect(getVerticalMiniTestLayout('reading', true, []).bands).toEqual([]);
     });
   });
   it('筆順・画数クイズの文字と解答欄をマスに合わせ、間隔は固定する', () => {

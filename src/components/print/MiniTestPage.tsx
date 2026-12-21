@@ -6,6 +6,7 @@ import {
   getMiniTestPromptSize,
   getQuestionColumnWidth,
   getVerticalMiniTestLayout,
+  splitMiniTestRows,
 } from '../../utils/layout';
 import { PageFooter } from './PageFooter';
 import { PageHeader } from './PageHeader';
@@ -106,6 +107,16 @@ function TestRows({ rows, showAnswers }: { rows: AnswerRow[]; showAnswers: boole
   );
 }
 
+function HorizontalTestColumns({ rows }: { rows: AnswerRow[] }) {
+  const [left, right] = splitMiniTestRows(rows);
+  return (
+    <QuestionColumns
+      left={<TestRows rows={left} showAnswers={false} />}
+      right={<TestRows rows={right} showAnswers={false} />}
+    />
+  );
+}
+
 function VerticalTestRows({
   rows,
   section,
@@ -115,7 +126,7 @@ function VerticalTestRows({
   section: 'reading' | 'writing';
   mixed: boolean;
 }) {
-  const { columns, width, height, promptHeight } = getVerticalMiniTestLayout(section, mixed);
+  const { bands, width, height, promptHeight } = getVerticalMiniTestLayout(section, mixed, rows);
   const {
     VERTICAL_BAND_GAP_MM,
     VERTICAL_LABEL_HEIGHT_MM,
@@ -123,18 +134,16 @@ function VerticalTestRows({
     READING_HEIGHT_MM,
     READING_WIDTH_MM,
   } = MINI_TEST_LAYOUT;
-  const bands = Math.ceil(rows.length / columns);
-  const perBand = Math.ceil(rows.length / bands);
   return (
     <div className="flex flex-col" style={{ gap: `${VERTICAL_BAND_GAP_MM}mm` }}>
-      {Array.from({ length: bands }, (_, i) => (
+      {bands.map((band, i) => (
         <ol
           key={i}
           className="flex flex-row-reverse justify-around"
           data-testid="vertical-band"
           style={{ height: `${height}mm` }}
         >
-          {rows.slice(i * perBand, (i + 1) * perBand).map((row) => (
+          {band.map((row) => (
             <li
               key={row.questionNumber}
               value={row.questionNumber}
@@ -213,7 +222,6 @@ export function MiniTestPage({
         {sections.map((section) => {
           const sectionRows = rows.filter((row) => row.miniTest?.section === section.key);
           if (!sectionRows.length) return null;
-          const middle = Math.ceil(sectionRows.length / MINI_TEST_LAYOUT.COLUMNS);
           return (
             <section
               key={section.key}
@@ -243,10 +251,7 @@ export function MiniTestPage({
                   mixed={!separateSections}
                 />
               ) : separateSections ? (
-                <QuestionColumns
-                  left={<TestRows rows={sectionRows.slice(0, middle)} showAnswers={false} />}
-                  right={<TestRows rows={sectionRows.slice(middle)} showAnswers={false} />}
-                />
+                <HorizontalTestColumns rows={sectionRows} />
               ) : (
                 <TestRows rows={sectionRows} showAnswers={showAnswers} />
               )}

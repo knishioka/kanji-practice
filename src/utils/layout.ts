@@ -450,7 +450,21 @@ function getVerticalWidth(
   }
 }
 
-export function getVerticalMiniTestLayout(section: 'reading' | 'writing', mixed: boolean) {
+/** 横書きは左右の列、縦書きは上下の段に、問題番号を保って順に配分する。 */
+export function splitMiniTestRows<T>(
+  rows: readonly T[],
+  groups: number = MINI_TEST_LAYOUT.COLUMNS,
+): T[][] {
+  if (!rows.length) return [];
+  const perGroup = Math.ceil(rows.length / groups);
+  return Array.from({ length: groups }, (_, i) => rows.slice(i * perGroup, (i + 1) * perGroup));
+}
+
+export function getVerticalMiniTestLayout<T>(
+  section: 'reading' | 'writing',
+  mixed: boolean,
+  rows: readonly T[],
+) {
   const m = MINI_TEST_LAYOUT;
   const reading = section === 'reading';
   const columns = reading ? m.VERTICAL_READING_COLUMNS : m.VERTICAL_WRITING_COLUMNS;
@@ -462,7 +476,7 @@ export function getVerticalMiniTestLayout(section: 'reading' | 'writing', mixed:
       ? m.VERTICAL_MIXED_WRITING_HEIGHT_MM
       : m.VERTICAL_WRITING_HEIGHT_MM;
   return {
-    columns,
+    bands: splitMiniTestRows(rows, Math.ceil(rows.length / columns)),
     height,
     width: A4.SAFE_CONTENT_WIDTH_MM / columns,
     promptHeight:
