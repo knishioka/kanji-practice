@@ -268,6 +268,30 @@ describe('useStore - practice history', () => {
     expect(useStore.getState().settings.questionColumns).toBe(1);
   });
 
+  it('v10 以前の設定と履歴を横書きで開き、新しい履歴は縦書きも復元する', async () => {
+    useStore.getState().addPracticeHistory(10);
+    const { writingDirection: _old, ...settings } = useStore.getState().settings;
+    const legacyEntry = { ...useStore.getState().practiceHistory[0], settings };
+    localStorage.setItem(
+      'kanji-practice-settings',
+      JSON.stringify({
+        version: 10,
+        state: { settings, practiceHistory: [legacyEntry] },
+      }),
+    );
+    await useStore.persist.rehydrate();
+    expect(useStore.getState().settings.writingDirection).toBe('horizontal');
+    expect(useStore.getState().practiceHistory[0].settings.writingDirection).toBe('horizontal');
+    useStore.getState().setSettings({ writingDirection: 'vertical' });
+    useStore.getState().addPracticeHistory(8);
+    useStore.getState().resetSettings();
+    const entry = useStore.getState().practiceHistory[0];
+    useStore.getState().restorePracticeHistory(entry);
+    expect(useStore.getState().settings.writingDirection).toBe('vertical');
+    useStore.getState().restorePracticeHistory(legacyEntry as PracticeHistoryEntry);
+    expect(useStore.getState().settings.writingDirection).toBe('horizontal');
+  });
+
   it('保存済みの1列の設定は、移行しても変えない', async () => {
     useStore.getState().setSettings({ questionColumns: 1 });
     const { settings } = useStore.getState();
@@ -350,7 +374,7 @@ describe('useStore - answer sheet settings', () => {
     useStore.getState().setSettings({ showAnswerSheet: true });
     await useStore.persist.rehydrate();
     expect(useStore.getState().settings.showAnswerSheet).toBe(true);
-    expect(JSON.parse(localStorage.getItem('kanji-practice-settings') || '{}').version).toBe(10);
+    expect(JSON.parse(localStorage.getItem('kanji-practice-settings') || '{}').version).toBe(11);
     useStore.getState().resetSettings();
     expect(useStore.getState().settings.showAnswerSheet).toBe(false);
   });

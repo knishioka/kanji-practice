@@ -19,6 +19,7 @@ import {
   calculateRecommendedPracticeColumns,
   calculateRowsPerPage,
   calculateSafePracticeCount,
+  createPageLayout,
   getConfusableWordColumnWidth,
   getOkuriganaLayout,
   getPageContentHeight,
@@ -27,9 +28,43 @@ import {
   getQuestionHeight,
   getRowHeight,
   getStrokeQuizLayout,
+  getVerticalBandHeight,
+  getVerticalMiniTestLayout,
+  getVerticalSentenceLines,
 } from '../layout';
 
 describe('layout utilities', () => {
+  describe('縦書き', () => {
+    it('段ごとの幅は180mmで、縦書きの行数見積もりがページの収容数と一致する', () => {
+      const options = { writingDirection: 'vertical', questionColumns: 2 } as const;
+      const layout = createPageLayout('reading', 15, 2, options);
+      expect(layout.columns).toBe(2);
+      expect(layout.capacity(0)).toBe(A4.SAFE_CONTENT_WIDTH_MM);
+      expect(layout.capacity(1)).toBe(layout.capacity(0));
+      expect(calculateRowsPerPage(15, 'reading', options)).toBe(20);
+      expect(calculateRowsPerPage(15, 'writing', options)).toBe(10);
+      expect(getVerticalBandHeight('reading', 2) * 2).toBeLessThan(getPageContentHeight(0, 2));
+    });
+    it('例文写経ではふりがな付きの語を分断せず、行頭に句点を置かない', () => {
+      const lines = getVerticalSentenceLines('あいうえおかき{学校|がっこう}。', 25);
+      expect(lines.map((line) => line.flatMap((word) => word.chars).join(''))).toEqual([
+        'あいうえおかき',
+        '学校。',
+      ]);
+      expect(lines[1][0].reading).toBe('がっこう');
+      expect(calculateMaxSentencePracticeRows(25, 'vertical')).toBe(2);
+    });
+    it('25問までの混合用紙と50問用の用紙の両方で解答欄の場所を確保する', () => {
+      for (const mixed of [true, false]) {
+        const reading = getVerticalMiniTestLayout('reading', mixed);
+        const writing = getVerticalMiniTestLayout('writing', mixed);
+        expect(reading.width).toBeGreaterThanOrEqual(12);
+        expect(reading.height - reading.promptHeight).toBeGreaterThanOrEqual(50);
+        expect(writing.width).toBeGreaterThanOrEqual(15);
+        expect(writing.height - writing.promptHeight).toBeGreaterThanOrEqual(15);
+      }
+    });
+  });
   it('筆順・画数クイズの文字と解答欄をマスに合わせ、間隔は固定する', () => {
     expect(getStrokeQuizLayout(20, true)).toEqual({
       labelSize: 6.4,

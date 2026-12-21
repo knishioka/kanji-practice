@@ -33,6 +33,7 @@ import { QuestionColumns } from './print/QuestionColumns';
 import { SentenceWritingQuestion } from './print/SentenceWritingQuestion';
 import { StrokeQuizQuestion } from './print/StrokeQuizQuestion';
 import { StrokeStepsQuestion } from './print/StrokeStepsQuestion';
+import { VerticalQuestions } from './print/VerticalQuestions';
 
 interface Props {
   questions: Question[];
@@ -94,9 +95,15 @@ export const PrintablePages = forwardRef<HTMLDivElement, Props>(function Printab
     () => ({
       sentencePracticeRows: settings.sentencePracticeRows,
       questionColumns: settings.questionColumns,
+      writingDirection: settings.writingDirection,
       titleLines: getTitleLineCount(settings.title),
     }),
-    [settings.sentencePracticeRows, settings.questionColumns, settings.title],
+    [
+      settings.sentencePracticeRows,
+      settings.questionColumns,
+      settings.writingDirection,
+      settings.title,
+    ],
   );
   const rowsPerPage = useMemo(
     () => calculateRowsPerPage(settings.cellSize, settings.mode, layoutOptions),
@@ -339,6 +346,18 @@ export const PrintablePages = forwardRef<HTMLDivElement, Props>(function Printab
   };
 
   const renderPage = (pageQuestions: Question[], pageIndex: number) => {
+    if (settings.writingDirection === 'vertical') {
+      return (
+        <VerticalQuestions
+          questions={pageQuestions}
+          settings={settings}
+          layout={pageLayout}
+          pageIndex={pageIndex}
+          firstNumber={pageStarts[pageIndex] + 1}
+          practiceCount={safePracticeCount}
+        />
+      );
+    }
     const rendered = pageQuestions.map((question, index) =>
       renderQuestion(question, index, pageIndex),
     );
@@ -363,6 +382,7 @@ export const PrintablePages = forwardRef<HTMLDivElement, Props>(function Printab
           className="a4-page mx-auto shadow-lg print:shadow-none page-break flex flex-col"
         >
           <PageHeader
+            vertical={settings.writingDirection === 'vertical'}
             title={settings.title}
             mode={settings.mode}
             date={today}

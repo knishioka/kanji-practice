@@ -1,10 +1,12 @@
 import { clsx } from 'clsx';
+import type { ReactNode } from 'react';
 import { ROW_LAYOUT } from '../constants/print';
 import type { GridStyle } from '../types';
 import type { FuriganaGroup } from '../utils/furigana';
 
 interface Props {
-  char?: string;
+  char?: ReactNode;
+  highlight?: boolean;
   furigana?: string;
   size: number;
   gridStyle: GridStyle;
@@ -14,6 +16,7 @@ interface Props {
 
 export function WritingCell({
   char,
+  highlight,
   furigana,
   size,
   gridStyle,
@@ -22,7 +25,14 @@ export function WritingCell({
 }: Props) {
   return (
     <div
-      className="relative border border-gray-800 bg-white font-textbook"
+      className={clsx(
+        'relative bg-white font-textbook',
+        highlight
+          ? 'border-2 border-gray-800'
+          : highlight === false
+            ? 'border border-gray-300'
+            : 'border border-gray-800',
+      )}
       style={{
         width: `${size}mm`,
         height: `${size}mm`,

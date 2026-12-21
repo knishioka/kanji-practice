@@ -51,9 +51,40 @@ export function PrintOptions({
     settings.questionColumns,
   );
   const reviewSupported = supportsReview(settings.mode);
+  const vertical = settings.writingDirection === 'vertical';
+  const practiceRows = Math.min(settings.sentencePracticeRows, maxSentencePracticeRows);
 
   return (
     <div className="space-y-5">
+      <fieldset>
+        <legend className="section-title">文字の向き</legend>
+        <div className="grid grid-cols-2 gap-2">
+          {(['horizontal', 'vertical'] as const).map((direction) => {
+            const active = settings.writingDirection === direction;
+            return (
+              <button
+                key={direction}
+                type="button"
+                aria-pressed={active}
+                onClick={() => onSettingsChange({ writingDirection: direction })}
+                className="p-2 rounded-lg text-sm font-medium transition-all"
+                style={{
+                  background: active ? 'var(--color-primary)' : 'white',
+                  color: active ? 'white' : 'var(--color-text)',
+                  border: `2px solid ${active ? 'var(--color-primary)' : 'var(--color-border)'}`,
+                }}
+              >
+                {direction === 'vertical' ? '縦書き' : '横書き'}
+              </button>
+            );
+          })}
+        </div>
+        {vertical && (
+          <p className="text-xs mt-2" style={{ color: 'var(--color-text-muted)' }}>
+            上から下へ、右の列から左の列へ進みます。
+          </p>
+        )}
+      </fieldset>
       {/* ページ数 */}
       {settings.mode === 'miniTest' ? (
         totalQuestions > 0 && (
@@ -116,12 +147,12 @@ export function PrintOptions({
       {/* 練習行数 - 例文写経のみ（同じ例文を縦にN回写す） */}
       {currentModeSettings.sentencePracticeRows && (
         <div>
-          <label className="section-title">練習行数: {settings.sentencePracticeRows}行</label>
+          <label className="section-title">練習行数: {practiceRows}行</label>
           <input
             type="range"
             min={SENTENCE_LAYOUT.MIN_PRACTICE_ROWS}
             max={maxSentencePracticeRows}
-            value={settings.sentencePracticeRows}
+            value={practiceRows}
             onChange={(e) =>
               onSettingsChange({
                 sentencePracticeRows: Number(e.target.value),
@@ -185,13 +216,14 @@ export function PrintOptions({
                   border: `2px solid ${printedColumns === value ? 'var(--color-primary)' : 'var(--color-border)'}`,
                 }}
               >
-                {label}
+                {vertical ? label.replace('列', '段') : label}
               </button>
             ))}
           </div>
           {!twoColumnsAvailable && (
             <p className="text-xs mt-2" style={{ color: 'var(--color-text-muted)' }}>
-              {twoColumnMaxCellSize}mmより大きいサイズでは、文が細かく折り返すため1列になります。
+              {twoColumnMaxCellSize}mmより大きいサイズでは、文が細かく折り返すため1
+              {vertical ? '段' : '列'}になります。
             </p>
           )}
         </fieldset>

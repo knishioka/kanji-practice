@@ -38,6 +38,11 @@
   text-rendering: optimizeLegibility;
 }
 
+/* html2canvas が文字の基準線を測る 1px 画像は、文字と同じ行に置く。 */
+body > div > img[width="1"][height="1"][src^="data:image/gif"] {
+  display: inline;
+}
+
 /* A4サイズ定義 - 画面プレビュー用 */
 .a4-page {
   width: 210mm;

@@ -74,6 +74,7 @@ export interface Settings {
   sentencePracticeRows: number;
   // 問題を並べる列の数（2列に対応するモードだけで使う）
   questionColumns: QuestionColumnCount;
+  writingDirection: 'horizontal' | 'vertical';
   showHint: boolean;
   showAnswerSheet: boolean;
   title: string;

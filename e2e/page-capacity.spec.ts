@@ -1,7 +1,8 @@
 import { expect, type Page, test } from '@playwright/test';
-import { CELL_SIZE, QUESTION_COLUMNS } from '../src/constants/print';
+import { A4, CELL_SIZE, QUESTION_COLUMNS } from '../src/constants/print';
 import { allKanji } from '../src/data/kanji';
 import type { PrintMode } from '../src/types';
+import { mmToPx } from '../src/utils/units';
 
 // 印刷レイアウトで、各ページが紙面に収まり、かつ同じ高さの問題がもう1問入る余白を残さないこと。
 const modes: PrintMode[] = [
@@ -105,6 +106,70 @@ async function measureSheets(page: Page) {
 }
 
 for (const mode of modes) {
+  test(`${mode}: 縦書きの全問題が段内に収まり、番号が右から左に続く`, async ({
+    page,
+  }, testInfo) => {
+    await page.clock.setFixedTime(new Date('2026-01-01T12:00:00Z'));
+    await page.goto('/');
+    await page.getByRole('button', { name: '5 5年生 (6級)', exact: true }).click();
+    await page.getByLabel('ページ数', { exact: true }).fill('2');
+    await page.getByTestId(`mode-selector-${mode}`).click();
+    await page.getByLabel('ランダム出題').uncheck();
+    await page.getByRole('button', { name: '縦書き', exact: true }).click();
+    for (const size of cellSizes) {
+      await page.locator('input[type="range"][min="12"][max="25"]').fill(size);
+      const practice = page.getByLabel('練習マス数', { exact: true });
+      if (await practice.count()) await practice.fill((await practice.getAttribute('max')) ?? '3');
+      await expect(page.getByTestId('vertical-questions')).toHaveCount(2);
+      if (usesStrokeData.has(mode)) await waitForStrokeData(page);
+      await page.emulateMedia({ media: 'print' });
+      const problems = await page.locator('.a4-page').evaluateAll((sheets, margin) => {
+        const issues: string[] = [];
+        let number = 1;
+        for (const sheet of sheets) {
+          const paper = sheet.getBoundingClientRect();
+          const footer = sheet.lastElementChild?.getBoundingClientRect();
+          if (!footer || footer.bottom > paper.bottom - margin + 1) issues.push('footer');
+          for (const band of sheet.querySelectorAll('[data-testid="vertical-band"]')) {
+            const area = band.getBoundingClientRect();
+            let right = paper.right - margin;
+            for (const item of band.children) {
+              const rect = item.getBoundingClientRect();
+              if (
+                Number(item.getAttribute('data-question-number')) !== number ||
+                rect.right > right + 1 ||
+                rect.left < paper.left + margin - 1
+              )
+                issues.push('order ' + number);
+              right = rect.left;
+              for (const part of item.querySelectorAll('div,svg,.border')) {
+                const box = part.getBoundingClientRect();
+                if (
+                  box.bottom > area.bottom + 1 ||
+                  box.left < rect.left - 1 ||
+                  box.right > rect.right + 1
+                ) {
+                  issues.push('overflow ' + number + ' ' + part.outerHTML.slice(0, 100));
+                  break;
+                }
+              }
+              number++;
+            }
+          }
+        }
+        if (number === 1) issues.push('empty');
+        return issues;
+      }, mmToPx(A4.MARGIN_MM));
+      expect.soft(problems, `${mode} ${size}mm`).toEqual([]);
+      if (size === '15')
+        await page
+          .locator('.a4-page')
+          .first()
+          .screenshot({ path: testInfo.outputPath(`vertical-${mode}.png`) });
+      await page.emulateMedia({ media: 'screen' });
+    }
+  });
+
   test(`${mode}: 2枚とも紙面に収まり、余白を残さない（全マスサイズ）`, async ({ page }) => {
     await page.goto('/');
     await page.evaluate(() => localStorage.clear());
@@ -191,6 +256,33 @@ for (const [mode, maxCellSize] of Object.entries(QUESTION_COLUMNS.MAX_CELL_SIZE)
     }
   });
 }
+
+test('文の書き取りで行末の「救助」のよみが横書きの列に収まる', async ({ page }) => {
+  await page.goto('/');
+  await page.evaluate(() => {
+    const key = 'kanji-practice-settings';
+    const saved = JSON.parse(localStorage.getItem(key) ?? '{}');
+    Object.assign(saved.state.settings, {
+      grade: 6,
+      mode: 'sentenceWriting',
+      cellSize: 16,
+      random: false,
+    });
+    saved.state.focusKanji = { 6: ['傷'] };
+    localStorage.setItem(key, JSON.stringify(saved));
+  });
+  await page.reload();
+  await page.addStyleTag({ content: '[data-testid="question-column"] { letter-spacing: 0.7px; }' });
+  await page.emulateMedia({ media: 'print' });
+  const ruby = page.getByText('きゅうじょ', { exact: true }).first();
+  await expect(ruby).toBeVisible();
+  const overflow = await ruby.evaluate((el) => {
+    const column = el.closest('[data-testid="question-column"]');
+    if (!column) throw new Error('横書きの列が見つかりません');
+    return el.getBoundingClientRect().right - column.getBoundingClientRect().right;
+  });
+  expect(overflow).toBeLessThanOrEqual(0.5);
+});
 
 test('homophone: 長い見出しも2列の幅に1行で収まり、紙面からはみ出さない', async ({ page }) => {
   await page.goto('/');

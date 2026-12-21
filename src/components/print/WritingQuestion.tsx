@@ -12,8 +12,12 @@ interface Props {
   showHint: boolean;
 }
 
+export function getWritingPrompt(question: Question) {
+  return (question.example?.word ?? '').replaceAll(question.kanji.char, '□');
+}
+
 export function WritingPrompt({ question, cellSize }: Pick<Props, 'question' | 'cellSize'>) {
-  const word = (question.example?.word ?? '').replaceAll(question.kanji.char, '□');
+  const word = getWritingPrompt(question);
   const size = getWritingPromptSize(cellSize, word, question.reading);
   return (
     <div

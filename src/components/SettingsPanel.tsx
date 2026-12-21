@@ -96,13 +96,16 @@ export function SettingsPanel() {
   // タイトルの行数（1枚目の見出しの高さに効く。文字を打つたびに作り直さないよう行数だけを見る）
   const titleLines = getTitleLineCount(settings.title);
 
+  // ミニテストの改ページは問題数だけで決まる。向きの切り替えで再抽選しない。
+  const layoutDirection = settings.mode === 'miniTest' ? 'horizontal' : settings.writingDirection;
   const layoutOptions = useMemo(
     () => ({
       sentencePracticeRows: settings.sentencePracticeRows,
       questionColumns: settings.questionColumns,
+      writingDirection: layoutDirection,
       titleLines,
     }),
-    [settings.sentencePracticeRows, settings.questionColumns, titleLines],
+    [settings.sentencePracticeRows, settings.questionColumns, layoutDirection, titleLines],
   );
 
   // ページの数と大きさ。問題は1問ずつの高さで、各ページに入るだけ詰める
@@ -146,8 +149,8 @@ export function SettingsPanel() {
 
   // 例文写経の最大練習行数（cellSizeに応じて動的）
   const maxSentencePracticeRows = useMemo(
-    () => calculateMaxSentencePracticeRows(settings.cellSize),
-    [settings.cellSize],
+    () => calculateMaxSentencePracticeRows(settings.cellSize, settings.writingDirection),
+    [settings.cellSize, settings.writingDirection],
   );
 
   // モードに応じた問題生成関数

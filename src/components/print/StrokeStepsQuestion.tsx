@@ -2,10 +2,11 @@ import { useEffect, useState } from 'react';
 import { ROW_LAYOUT, STROKE_STEPS_LAYOUT } from '../../constants/print';
 import type { GridStyle, Question } from '../../types';
 import { extractKanjiVGStrokes, fetchKanjiVGSvg } from '../../utils/kanjiVG';
-import { getStrokeStepSize } from '../../utils/layout';
+import { getStrokeStepSize, getVerticalStepSize } from '../../utils/layout';
 import { WritingCell } from '../WritingGrid';
 
 interface Props {
+  vertical?: boolean;
   question: Question;
   questionNumber: number;
   cellSize: number;
@@ -55,6 +56,7 @@ function StrokeStep({ strokes, step, size }: { strokes: string[]; step: number; 
 }
 
 export function StrokeStepsQuestion({
+  vertical = false,
   question,
   questionNumber,
   cellSize,
@@ -75,13 +77,22 @@ export function StrokeStepsQuestion({
     };
   }, [kanji]);
 
-  const stepSize = getStrokeStepSize(cellSize);
+  const stepSize = vertical
+    ? getVerticalStepSize(cellSize, Math.max(question.kanji.strokeCount, strokes?.length ?? 0))
+    : getStrokeStepSize(cellSize);
   const tracingCells = Math.min(STROKE_STEPS_LAYOUT.TRACING_CELLS, practiceCount);
 
   return (
-    <div className="mb-3 avoid-break" data-testid="stroke-steps-row">
+    <div
+      className={vertical ? 'flex flex-row-reverse' : 'mb-3 avoid-break'}
+      style={vertical ? { gap: `${ROW_LAYOUT.GAP_MM}mm` } : undefined}
+      data-testid="stroke-steps-row"
+    >
       {/* 1段目: 番号・画数・書き順ステップ */}
-      <div className="flex items-start" style={{ gap: `${ROW_LAYOUT.GAP_MM}mm` }}>
+      <div
+        className={vertical ? 'flex flex-col items-center text-center' : 'flex items-start'}
+        style={{ gap: `${ROW_LAYOUT.GAP_MM}mm`, width: vertical ? `${stepSize}mm` : undefined }}
+      >
         <div
           className="text-sm text-gray-600 shrink-0"
           style={{ width: `${ROW_LAYOUT.NUMBER_WIDTH_MM}mm` }}
@@ -89,13 +100,13 @@ export function StrokeStepsQuestion({
           {questionNumber}.
         </div>
         <div
-          className="shrink-0 text-sm text-gray-600"
+          className="shrink-0 text-sm text-gray-600 whitespace-nowrap"
           style={{ width: `${STROKE_STEPS_LAYOUT.LABEL_WIDTH_MM}mm` }}
         >
           {question.kanji.strokeCount}画
         </div>
         <div
-          className="flex flex-wrap min-w-0 flex-1"
+          className={vertical ? 'flex flex-col' : 'flex flex-wrap min-w-0 flex-1'}
           style={{ gap: `${ROW_LAYOUT.CELL_GAP_MM}mm` }}
         >
           {strokes === null ? (
@@ -123,11 +134,11 @@ export function StrokeStepsQuestion({
 
       {/* 2段目: なぞり書き → 練習マス */}
       <div
-        className="flex"
+        className={vertical ? 'flex flex-col' : 'flex'}
         style={{
           gap: `${ROW_LAYOUT.CELL_GAP_MM}mm`,
-          marginTop: `${STROKE_STEPS_LAYOUT.ROW_GAP_MM}mm`,
-          marginLeft: `${ROW_LAYOUT.NUMBER_WIDTH_MM + ROW_LAYOUT.GAP_MM}mm`,
+          marginTop: `${vertical ? ROW_LAYOUT.NUMBER_WIDTH_MM + ROW_LAYOUT.GAP_MM : STROKE_STEPS_LAYOUT.ROW_GAP_MM}mm`,
+          marginLeft: vertical ? undefined : `${ROW_LAYOUT.NUMBER_WIDTH_MM + ROW_LAYOUT.GAP_MM}mm`,
         }}
       >
         {Array.from({ length: practiceCount }).map((_, i) => (
