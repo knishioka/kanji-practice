@@ -123,43 +123,61 @@ for (const mode of modes) {
       await expect(page.getByTestId('vertical-questions')).toHaveCount(2);
       if (usesStrokeData.has(mode)) await waitForStrokeData(page);
       await page.emulateMedia({ media: 'print' });
-      const problems = await page.locator('.a4-page').evaluateAll((sheets, margin) => {
-        const issues: string[] = [];
-        let number = 1;
-        for (const sheet of sheets) {
-          const paper = sheet.getBoundingClientRect();
-          const footer = sheet.lastElementChild?.getBoundingClientRect();
-          if (!footer || footer.bottom > paper.bottom - margin + 1) issues.push('footer');
-          for (const band of sheet.querySelectorAll('[data-testid="vertical-band"]')) {
-            const area = band.getBoundingClientRect();
-            let right = paper.right - margin;
-            for (const item of band.children) {
-              const rect = item.getBoundingClientRect();
-              if (
-                Number(item.getAttribute('data-question-number')) !== number ||
-                rect.right > right + 1 ||
-                rect.left < paper.left + margin - 1
-              )
-                issues.push('order ' + number);
-              right = rect.left;
-              for (const part of item.querySelectorAll('div,svg,.border')) {
-                const box = part.getBoundingClientRect();
+      const problems = await page.locator('.a4-page').evaluateAll(
+        (sheets, { margin, width, height, cell }) => {
+          const issues: string[] = [];
+          let number = 1;
+          for (const sheet of sheets) {
+            const paper = sheet.getBoundingClientRect();
+            if (Math.abs(paper.width - width) > 1 || Math.abs(paper.height - height) > 1) {
+              issues.push('landscape A4');
+            }
+            for (const node of sheet.querySelectorAll(
+              '.font-textbook.relative.border, .font-textbook.relative.border-2',
+            )) {
+              const box = node.getBoundingClientRect();
+              if (Math.abs(box.width - cell) > 1 || Math.abs(box.height - cell) > 1)
+                issues.push('cell size');
+            }
+            const footer = sheet.lastElementChild?.getBoundingClientRect();
+            if (!footer || footer.bottom > paper.bottom - margin + 1) issues.push('footer');
+            for (const band of sheet.querySelectorAll('[data-testid="vertical-band"]')) {
+              const area = band.getBoundingClientRect();
+              let right = paper.right - margin;
+              for (const item of band.children) {
+                const rect = item.getBoundingClientRect();
                 if (
-                  box.bottom > area.bottom + 1 ||
-                  box.left < rect.left - 1 ||
-                  box.right > rect.right + 1
-                ) {
-                  issues.push('overflow ' + number + ' ' + part.outerHTML.slice(0, 100));
-                  break;
+                  Number(item.getAttribute('data-question-number')) !== number ||
+                  rect.right > right + 1 ||
+                  rect.left < paper.left + margin - 1
+                )
+                  issues.push('order ' + number);
+                right = rect.left;
+                for (const part of item.querySelectorAll('div,svg,.border')) {
+                  const box = part.getBoundingClientRect();
+                  if (
+                    box.bottom > area.bottom + 1 ||
+                    box.left < rect.left - 1 ||
+                    box.right > rect.right + 1
+                  ) {
+                    issues.push('overflow ' + number + ' ' + part.outerHTML.slice(0, 100));
+                    break;
+                  }
                 }
+                number++;
               }
-              number++;
             }
           }
-        }
-        if (number === 1) issues.push('empty');
-        return issues;
-      }, mmToPx(A4.MARGIN_MM));
+          if (number === 1) issues.push('empty');
+          return issues;
+        },
+        {
+          margin: mmToPx(A4.MARGIN_MM),
+          width: mmToPx(A4.HEIGHT_MM),
+          height: mmToPx(A4.WIDTH_MM),
+          cell: mmToPx(Number(size)),
+        },
+      );
       expect.soft(problems, `${mode} ${size}mm`).toEqual([]);
       if (size === '15')
         await page

@@ -39,6 +39,7 @@ export function StrokeQuizQuestion({
   const { labelSize, boxSize, fallbackSize, cellGap, groupGap } = getStrokeQuizLayout(
     cellSize,
     quiz !== null,
+    vertical,
   );
   const label = (text: string) => (
     <span className="text-gray-700" style={{ fontSize: `${labelSize}mm` }}>

@@ -45,23 +45,28 @@ body > div > img[width="1"][height="1"][src^="data:image/gif"] {
 
 /* A4サイズ定義 - 画面プレビュー用 */
 .a4-page {
-  width: 210mm;
-  min-height: 297mm;
-  padding: 15mm;
+  width: var(--paper-width);
+  min-height: var(--paper-height);
+  padding: var(--paper-margin);
   box-sizing: border-box;
   background: white;
   position: relative;
   overflow: hidden;
 }
 
-/* 印刷用スタイル */
-@media print {
-  /* @pageのmarginを0にして、.a4-pageのpaddingで余白を管理 */
-  @page {
-    size: A4;
-    margin: 0;
+@media screen {
+  .landscape-preview {
+    container-type: inline-size;
+    overflow-x: auto;
   }
 
+  .landscape-preview > div {
+    zoom: min(1, calc(100cqw / var(--paper-width)));
+  }
+}
+
+/* 印刷用スタイル */
+@media print {
   * {
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
@@ -73,7 +78,7 @@ body > div > img[width="1"][height="1"][src^="data:image/gif"] {
     margin: 0 !important;
     padding: 0 !important;
     background: white !important;
-    width: 210mm !important;
+    width: auto !important;
     height: auto !important;
     min-height: auto !important;
   }
@@ -92,7 +97,7 @@ body > div > img[width="1"][height="1"][src^="data:image/gif"] {
   .preview-area,
   main,
   .space-y-4,
-  .grid,
+  main > .grid,
   .lg\:col-span-2 {
     background: transparent !important;
     padding: 0 !important;
@@ -115,11 +120,7 @@ body > div > img[width="1"][height="1"][src^="data:image/gif"] {
 
   /* A4ページ - 印刷時はシャドウ・マージンなし */
   .a4-page {
-    width: 210mm !important;
-    height: 297mm !important;
-    min-height: 297mm !important;
-    max-height: 297mm !important;
-    padding: 15mm !important;
+    height: var(--paper-height);
     margin: 0 !important;
     box-shadow: none !important;
     box-sizing: border-box !important;

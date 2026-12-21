@@ -1,6 +1,7 @@
 import html2canvas from 'html2canvas';
 import jsPDF from 'jspdf';
 import { A4 } from '../constants/print';
+import { getPageSize } from './layout';
 import { mmToPx, pxToMm } from './units';
 
 /**
@@ -45,23 +46,25 @@ function convertOklchColors(element: HTMLElement): void {
  * @param element - PDF化する要素（.a4-pageを含む親要素）
  * @param filename - 保存するファイル名
  */
-export async function generatePDF(element: HTMLElement, filename: string): Promise<void> {
+export async function generatePDF(
+  element: HTMLElement,
+  filename: string,
+  paper = getPageSize(),
+): Promise<void> {
   const pages = element.querySelectorAll('.a4-page');
 
   if (pages.length === 0) {
     throw new Error('印刷可能なページが見つかりません');
   }
 
-  // px単位でjsPDFを初期化（より正確な制御のため）
+  const pageWidthPx = mmToPx(paper.width);
+  const pageHeightPx = mmToPx(paper.height);
   const pdf = new jsPDF({
-    orientation: 'portrait',
+    orientation: paper.orientation,
     unit: 'px',
-    format: [mmToPx(A4.WIDTH_MM), mmToPx(A4.HEIGHT_MM)],
+    format: [pageWidthPx, pageHeightPx],
     hotfixes: ['px_scaling'],
   });
-
-  const pageWidthPx = mmToPx(A4.WIDTH_MM);
-  const pageHeightPx = mmToPx(A4.HEIGHT_MM);
 
   for (let i = 0; i < pages.length; i++) {
     const page = pages[i] as HTMLElement;
@@ -73,17 +76,18 @@ export async function generatePDF(element: HTMLElement, filename: string): Promi
       logging: false,
       backgroundColor: '#ffffff',
       // A4サイズを明示的に指定
-      width: mmToPx(A4.WIDTH_MM),
-      height: mmToPx(A4.HEIGHT_MM),
+      width: pageWidthPx,
+      height: pageHeightPx,
       // 印刷用のスタイルを適用
       onclone: (_clonedDoc, clonedElement) => {
+        clonedElement.closest('.landscape-preview')?.classList.remove('landscape-preview');
         // oklch色を互換性のある形式に変換
         convertOklchColors(clonedElement);
 
         // クローンされた要素に直接スタイルを適用
-        clonedElement.style.width = `${A4.WIDTH_MM}mm`;
-        clonedElement.style.height = `${A4.HEIGHT_MM}mm`;
-        clonedElement.style.minHeight = `${A4.HEIGHT_MM}mm`;
+        clonedElement.style.width = `${paper.width}mm`;
+        clonedElement.style.height = `${paper.height}mm`;
+        clonedElement.style.minHeight = `${paper.height}mm`;
         clonedElement.style.padding = `${A4.MARGIN_MM}mm`;
         clonedElement.style.margin = '0';
         clonedElement.style.boxShadow = 'none';
@@ -98,7 +102,7 @@ export async function generatePDF(element: HTMLElement, filename: string): Promi
 
     // 2ページ目以降は新しいページを追加
     if (i > 0) {
-      pdf.addPage([mmToPx(A4.WIDTH_MM), mmToPx(A4.HEIGHT_MM)], 'portrait');
+      pdf.addPage([pageWidthPx, pageHeightPx], paper.orientation);
     }
 
     // キャンバスのアスペクト比を維持してPDFに追加
@@ -154,23 +158,22 @@ export interface LayoutValidation {
   };
 }
 
-export function validateLayout(element: HTMLElement): LayoutValidation {
+export function validateLayout(element: HTMLElement, paper = getPageSize()): LayoutValidation {
   const errors: string[] = [];
   const warnings: string[] = [];
 
-  const rect = element.getBoundingClientRect();
   const style = window.getComputedStyle(element);
 
-  const pageWidthMm = pxToMm(rect.width);
-  const pageHeightMm = pxToMm(rect.height);
+  const pageWidthMm = pxToMm(element.offsetWidth);
+  const pageHeightMm = pxToMm(element.offsetHeight);
 
   // A4サイズチェック
-  if (Math.abs(pageWidthMm - A4.WIDTH_MM) > 5) {
-    errors.push(`幅が不正: ${pageWidthMm.toFixed(1)}mm (期待値: ${A4.WIDTH_MM}mm)`);
+  if (Math.abs(pageWidthMm - paper.width) > 5) {
+    errors.push(`幅が不正: ${pageWidthMm.toFixed(1)}mm (期待値: ${paper.width}mm)`);
   }
 
-  if (pageHeightMm < A4.HEIGHT_MM - 5) {
-    warnings.push(`高さが不足: ${pageHeightMm.toFixed(1)}mm (最小: ${A4.HEIGHT_MM}mm)`);
+  if (pageHeightMm < paper.height - 5) {
+    warnings.push(`高さが不足: ${pageHeightMm.toFixed(1)}mm (最小: ${paper.height}mm)`);
   }
 
   // オーバーフローチェック
@@ -201,8 +204,8 @@ export function validateLayout(element: HTMLElement): LayoutValidation {
     measurements: {
       pageWidth: pageWidthMm,
       pageHeight: pageHeightMm,
-      contentWidth: pxToMm(element.scrollWidth),
-      contentHeight: pxToMm(element.scrollHeight),
+      contentWidth: pxToMm(element.scrollWidth - paddingLeft * 2),
+      contentHeight: pxToMm(element.scrollHeight - paddingTop * 2),
       overflow: hasOverflow,
     },
   };

@@ -34,7 +34,7 @@ const verticalDescriptions: Partial<Record<PrintMode, string>> = {
   reading: 'ことばの よみを ひらがなで かきましょう',
   writing: '□に入る漢字を、下のマスに書きましょう',
   sentenceWriting: '□に、右のよみの漢字を書きましょう',
-  confusable: '上の□にまちがった字、下の□に正しい字を書きましょう',
+  confusable: '左の2つのマスに、上から順にまちがった字と正しい字を書きましょう',
   antonym: '対義語・類義語を書き、下のマスで練習しましょう',
   readingWriting: '右にことばのよみを書き、左で漢字を練習しましょう',
   sentence: '右の文を、左のマスに書き写しましょう',

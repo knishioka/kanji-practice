@@ -81,7 +81,7 @@ export function PrintOptions({
         </div>
         {vertical && (
           <p className="text-xs mt-2" style={{ color: 'var(--color-text-muted)' }}>
-            上から下へ、右の列から左の列へ進みます。
+            A4横置きで印刷します。上から下へ、右の列から左の列へ進みます。
           </p>
         )}
       </fieldset>
@@ -169,6 +169,11 @@ export function PrintOptions({
             <span>{SENTENCE_LAYOUT.MIN_PRACTICE_ROWS}行</span>
             <span>最大 {maxSentencePracticeRows}行（A4はみ出し防止）</span>
           </div>
+          {vertical && practiceRows > 1 && (
+            <p className="text-xs mt-2" style={{ color: 'var(--color-text-muted)' }}>
+              長い例文は、マスの大きさを保つため練習行数を減らすことがあります。
+            </p>
+          )}
         </div>
       )}
 

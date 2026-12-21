@@ -9,8 +9,10 @@ import {
   WRITING_MODE_SAFE_WIDTH_MM,
 } from '../../constants/print';
 import { allKanji } from '../../data/kanji';
+import { practiceSentences } from '../../data/practiceSentences';
 import type { PrintMode, Question } from '../../types';
 import {
+  calculateAnswerRowsPerPage,
   calculateColumnsPerRow,
   calculateMaxPracticeColumns,
   calculateMaxSentencePracticeRows,
@@ -23,62 +25,127 @@ import {
   getConfusableWordColumnWidth,
   getOkuriganaLayout,
   getPageContentHeight,
+  getPageSize,
   getQuestionColumnCount,
   getQuestionColumnWidth,
   getQuestionHeight,
   getRowHeight,
   getStrokeQuizLayout,
   getVerticalBandHeight,
+  getVerticalClozeLines,
   getVerticalMiniTestLayout,
   getVerticalSentenceLines,
-  splitMiniTestRows,
+  splitRows,
 } from '../layout';
+import { createAllowedKanjiSet, createGradeAppropriateSentence } from '../questionGenerator';
+import { getClozeLineWidth } from '../sentenceCloze';
 
 describe('layout utilities', () => {
   describe('縦書き', () => {
-    it('段ごとの幅は180mmで、縦書きの行数見積もりがページの収容数と一致する', () => {
+    it('全学年の長い例文も写経と文の書き取りの段内で折り返す', () => {
+      const options = {
+        writingDirection: 'vertical',
+        sentencePracticeRows: 3,
+        questionColumns: 2,
+      } as const;
+      const failures = new Set<string>();
+      for (const kanji of allKanji) {
+        const allowed = createAllowedKanjiSet(kanji.grade);
+        for (const source of practiceSentences[kanji.char] ?? kanji.sentences) {
+          const sentence = createGradeAppropriateSentence(source, kanji, allowed, {
+            allowNounPhrase: true,
+          });
+          if (!sentence) continue;
+          const question = { kanji, sentence, reading: '' };
+          for (let size = CELL_SIZE.MIN; size <= CELL_SIZE.MAX; size++) {
+            const copy = createPageLayout('sentence', size, 1, options);
+            const cloze = createPageLayout('sentenceWriting', size, 1, options);
+            const height = getVerticalBandHeight('sentenceWriting', cloze.columns);
+            if (
+              copy.heightOf(question) > copy.capacity(0) ||
+              cloze.heightOf(question) > cloze.capacity(0)
+            )
+              failures.add('幅 ' + sentence);
+            for (const line of getVerticalClozeLines(question, size, height)) {
+              if (
+                line.reduce((sum, item) => sum + item.length, 0) >
+                getClozeLineWidth(height) + 1e-6
+              )
+                failures.add('高さ ' + sentence);
+              for (const { segment, length } of line) {
+                if (segment.kind === 'blank' && length < segment.answer.length * size * 0.9)
+                  failures.add('空欄 ' + sentence);
+              }
+            }
+          }
+        }
+      }
+      expect([...failures]).toEqual([]);
+    });
+    it('縦書きは問題と解答をA4横置きにし、四辺の余白は変えない', () => {
+      expect(getPageSize('vertical')).toEqual({
+        orientation: 'landscape',
+        width: 297,
+        height: 210,
+        contentWidth: 267,
+        contentHeight: 180,
+      });
+      expect(getPageSize()).toEqual({
+        orientation: 'portrait',
+        width: 210,
+        height: 297,
+        contentWidth: 180,
+        contentHeight: 267,
+      });
+      expect(calculateAnswerRowsPerPage('解答', 'vertical')).toBeLessThan(
+        calculateAnswerRowsPerPage('解答'),
+      );
+    });
+    it('段ごとの幅は267mmで、縦書きの行数見積もりがページの収容数と一致する', () => {
       const options = { writingDirection: 'vertical', questionColumns: 2 } as const;
       const layout = createPageLayout('reading', 15, 2, options);
       expect(layout.columns).toBe(2);
-      expect(layout.capacity(0)).toBe(A4.SAFE_CONTENT_WIDTH_MM);
+      expect(layout.capacity(0)).toBe(A4.SAFE_CONTENT_HEIGHT_MM);
       expect(layout.capacity(1)).toBe(layout.capacity(0));
-      expect(calculateRowsPerPage(15, 'reading', options)).toBe(20);
-      expect(calculateRowsPerPage(15, 'writing', options)).toBe(10);
-      expect(getVerticalBandHeight('reading', 2) * 2).toBeLessThan(getPageContentHeight(0, 2));
+      expect(calculateRowsPerPage(15, 'reading', options)).toBe(16);
+      expect(calculateRowsPerPage(15, 'writing', options)).toBe(14);
+      expect(getVerticalBandHeight('reading', 2) * 2).toBeLessThan(
+        getPageContentHeight(0, 2, 'reading', 'vertical'),
+      );
     });
     it('例文写経ではふりがな付きの語を分断せず、行頭に句点を置かない', () => {
-      const lines = getVerticalSentenceLines('あいうえおかき{学校|がっこう}。', 25);
+      const lines = getVerticalSentenceLines('あいう{学校|がっこう}。', 25);
       expect(lines.map((line) => line.flatMap((word) => word.chars).join(''))).toEqual([
-        'あいうえおかき',
+        'あいう',
         '学校。',
       ]);
       expect(lines[1][0].reading).toBe('がっこう');
-      expect(calculateMaxSentencePracticeRows(25, 'vertical')).toBe(2);
+      expect(calculateMaxSentencePracticeRows(25, 'vertical')).toBe(3);
     });
     it('25問までの混合用紙と50問用の用紙の両方で解答欄の場所を確保する', () => {
       for (const mixed of [true, false]) {
         const reading = getVerticalMiniTestLayout('reading', mixed, []);
         const writing = getVerticalMiniTestLayout('writing', mixed, []);
-        expect(reading.width).toBeGreaterThanOrEqual(12);
-        expect(reading.height - reading.promptHeight).toBeGreaterThanOrEqual(50);
+        expect(reading.width).toBeGreaterThanOrEqual(12 + 6 + 1.5);
+        expect(reading.promptHeight).toBeGreaterThanOrEqual(50);
         expect(writing.width).toBeGreaterThanOrEqual(15);
         expect(writing.height - writing.promptHeight).toBeGreaterThanOrEqual(15);
       }
     });
-    it('ミニテストは番号を保ち、縦書きの読みを最大13問、書きを最大9問ずつに分ける', () => {
+    it('ミニテストは番号を保ち、縦書きの読み・書きを最大13問ずつに分ける', () => {
       const rows = Array.from({ length: 25 }, (_, i) => i + 1);
       const reading = getVerticalMiniTestLayout('reading', false, rows).bands;
       const writing = getVerticalMiniTestLayout('writing', false, rows).bands;
       expect(reading.map((band) => band.length)).toEqual([13, 12]);
-      expect(writing.map((band) => band.length)).toEqual([9, 9, 7]);
+      expect(writing.map((band) => band.length)).toEqual([13, 12]);
       expect(reading.flat()).toEqual(rows);
       expect(writing.flat()).toEqual(rows);
-      expect(splitMiniTestRows(rows)).toEqual(reading);
+      expect(splitRows(rows)).toEqual(reading);
       expect(
         getVerticalMiniTestLayout('writing', true, rows.slice(0, 12)).bands.map(
           (band) => band.length,
         ),
-      ).toEqual([6, 6]);
+      ).toEqual([12]);
       expect(getVerticalMiniTestLayout('reading', true, []).bands).toEqual([]);
     });
   });

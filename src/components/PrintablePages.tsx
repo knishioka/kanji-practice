@@ -3,11 +3,11 @@ import type { Question, Settings } from '../types';
 import { generateAnswerRows } from '../utils/answerSheet';
 import { extractKanjiVGStrokes, fetchKanjiVGSvg } from '../utils/kanjiVG';
 import {
-  calculateAnswerRowsPerPage,
   calculateColumnsPerRow,
   calculateModePracticeCount,
   calculateRowsPerPage,
   createPageLayout,
+  getAnswerPages,
   getQuestionColumnWidth,
   getTitleLineCount,
 } from '../utils/layout';
@@ -38,15 +38,6 @@ import { VerticalQuestions } from './print/VerticalQuestions';
 interface Props {
   questions: Question[];
   settings: Settings;
-}
-
-// 配列をチャンクに分割
-function chunkArray<T>(array: T[], size: number): T[][] {
-  const chunks: T[][] = [];
-  for (let i = 0; i < array.length; i += size) {
-    chunks.push(array.slice(i, i + size));
-  }
-  return chunks;
 }
 
 function useStrokeQuizQuestions(source: Question[], enabled: boolean) {
@@ -136,18 +127,32 @@ export const PrintablePages = forwardRef<HTMLDivElement, Props>(function Printab
   const answerPages = useMemo(
     () =>
       settings.showAnswerSheet && settings.mode !== 'miniTest'
-        ? chunkArray(
+        ? getAnswerPages(
             generateAnswerRows(questions, settings.mode, rowsPerPage),
-            calculateAnswerRowsPerPage(settings.title),
+            settings.title,
+            settings.writingDirection,
           )
         : [],
-    [questions, settings.showAnswerSheet, settings.mode, settings.title, rowsPerPage],
+    [
+      questions,
+      settings.showAnswerSheet,
+      settings.mode,
+      settings.title,
+      settings.writingDirection,
+      rowsPerPage,
+    ],
   );
 
   // 1行に収まる練習マス数（モードごとの固定部分の幅を差し引く）
   const safePracticeCount = useMemo(
-    () => calculateModePracticeCount(settings.mode, settings.cellSize, settings.practiceColumns),
-    [settings.mode, settings.cellSize, settings.practiceColumns],
+    () =>
+      calculateModePracticeCount(
+        settings.mode,
+        settings.cellSize,
+        settings.practiceColumns,
+        settings.writingDirection,
+      ),
+    [settings.mode, settings.cellSize, settings.practiceColumns, settings.writingDirection],
   );
 
   const safeColumnsPerRow = useMemo(
@@ -403,10 +408,10 @@ export const PrintablePages = forwardRef<HTMLDivElement, Props>(function Printab
           />
         </div>
       ))}
-      {answerPages.map((rows, pageIndex) => (
+      {answerPages.map((columns, pageIndex) => (
         <AnswerSheet
           key={`answer-${pageIndex}`}
-          rows={rows}
+          columns={columns}
           settings={settings}
           currentPage={pageIndex + 1}
           totalPages={answerPages.length}

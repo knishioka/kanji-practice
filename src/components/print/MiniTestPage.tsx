@@ -1,12 +1,12 @@
 import { MINI_TEST_TOTAL_POINTS } from '../../constants/miniTest';
-import { MINI_TEST_LAYOUT, ROW_LAYOUT } from '../../constants/print';
+import { MINI_TEST_LAYOUT, QUESTION_COLUMNS, ROW_LAYOUT } from '../../constants/print';
 import type { Settings } from '../../types';
 import type { AnswerRow } from '../../utils/answerSheet';
 import {
   getMiniTestPromptSize,
   getQuestionColumnWidth,
   getVerticalMiniTestLayout,
-  splitMiniTestRows,
+  splitRows,
 } from '../../utils/layout';
 import { PageFooter } from './PageFooter';
 import { PageHeader } from './PageHeader';
@@ -27,7 +27,15 @@ const sections = [
   { key: 'writing', label: '書き', instruction: '□に はいる かんじを 右の マスに かきましょう。' },
 ] as const;
 
-function TestRows({ rows, showAnswers }: { rows: AnswerRow[]; showAnswers: boolean }) {
+function TestRows({
+  rows,
+  showAnswers,
+  compact = false,
+}: {
+  rows: AnswerRow[];
+  showAnswers: boolean;
+  compact?: boolean;
+}) {
   const {
     KEY_ROW_HEIGHT_MM,
     ROW_HEIGHT_MM,
@@ -42,7 +50,12 @@ function TestRows({ rows, showAnswers }: { rows: AnswerRow[]; showAnswers: boole
     <ol>
       {rows.map((row) => {
         const reading = row.miniTest?.promptReading;
-        const size = getMiniTestPromptSize(row.prompt, reading, showAnswers);
+        const size = getMiniTestPromptSize(
+          row.prompt,
+          reading,
+          showAnswers,
+          compact ? row.answer : undefined,
+        );
         return (
           <li
             key={row.questionNumber}
@@ -76,7 +89,10 @@ function TestRows({ rows, showAnswers }: { rows: AnswerRow[]; showAnswers: boole
               </span>
             </span>
             {showAnswers ? (
-              <strong className="ml-auto font-textbook text-sm whitespace-nowrap">
+              <strong
+                className="ml-auto font-textbook text-sm whitespace-nowrap"
+                style={{ fontSize: size.answer && `${size.answer}mm` }}
+              >
                 {row.answer}
               </strong>
             ) : reading ? (
@@ -107,8 +123,21 @@ function TestRows({ rows, showAnswers }: { rows: AnswerRow[]; showAnswers: boole
   );
 }
 
+function LandscapeAnswers({ rows }: { rows: AnswerRow[] }) {
+  if (rows.length <= MINI_TEST_LAYOUT.VERTICAL_COLUMNS) {
+    return <TestRows rows={rows} showAnswers />;
+  }
+  return (
+    <div className="grid grid-cols-2" style={{ gap: `${QUESTION_COLUMNS.GAP_MM}mm` }}>
+      {splitRows(rows).map((column) => (
+        <TestRows key={column[0].questionNumber} rows={column} showAnswers compact />
+      ))}
+    </div>
+  );
+}
+
 function HorizontalTestColumns({ rows }: { rows: AnswerRow[] }) {
-  const [left, right] = splitMiniTestRows(rows);
+  const [left, right] = splitRows(rows);
   return (
     <QuestionColumns
       left={<TestRows rows={left} showAnswers={false} />}
@@ -155,26 +184,35 @@ function VerticalTestRows({
                 {row.questionNumber}.{' '}
                 <span className="text-[10px] text-gray-600">{row.miniTest?.points}点</span>
               </span>
-              <VerticalWord
-                text={row.prompt}
-                reading={row.miniTest?.promptReading}
-                size={MINI_TEST_LAYOUT.VERTICAL_WORD_MM}
-                rubySize={MINI_TEST_LAYOUT.VERTICAL_RUBY_MM}
-                length={promptHeight}
-              />
-              {section === 'reading' ? (
-                <span
-                  data-testid="reading-line"
-                  className="mt-auto border-r border-gray-500"
-                  style={{ width: `${READING_HEIGHT_MM}mm`, height: `${READING_WIDTH_MM}mm` }}
+              <div
+                className={
+                  section === 'reading'
+                    ? 'flex flex-row-reverse items-center'
+                    : 'flex flex-col items-center'
+                }
+                style={{ gap: `${MINI_TEST_LAYOUT.GAP_MM}mm` }}
+              >
+                <VerticalWord
+                  text={row.prompt}
+                  reading={row.miniTest?.promptReading}
+                  size={MINI_TEST_LAYOUT.VERTICAL_WORD_MM}
+                  rubySize={MINI_TEST_LAYOUT.VERTICAL_RUBY_MM}
+                  length={promptHeight}
                 />
-              ) : (
-                <span
-                  data-testid="writing-box"
-                  className="mt-auto border border-gray-700"
-                  style={{ width: `${WRITING_BOX_MM}mm`, height: `${WRITING_BOX_MM}mm` }}
-                />
-              )}
+                {section === 'reading' ? (
+                  <span
+                    data-testid="reading-line"
+                    className="shrink-0 border-r border-gray-500"
+                    style={{ width: `${READING_HEIGHT_MM}mm`, height: `${READING_WIDTH_MM}mm` }}
+                  />
+                ) : (
+                  <span
+                    data-testid="writing-box"
+                    className="shrink-0 border border-gray-700"
+                    style={{ width: `${WRITING_BOX_MM}mm`, height: `${WRITING_BOX_MM}mm` }}
+                  />
+                )}
+              </div>
             </li>
           ))}
         </ol>
@@ -230,14 +268,20 @@ export function MiniTestPage({
               style={
                 separateSections || vertical
                   ? undefined
-                  : { width: `${getQuestionColumnWidth(MINI_TEST_LAYOUT.COLUMNS)}mm` }
+                  : {
+                      width: `${getQuestionColumnWidth(MINI_TEST_LAYOUT.COLUMNS, settings.writingDirection)}mm`,
+                    }
               }
             >
               <div className="flex items-baseline gap-3 border-b pb-1.5 mb-1">
                 <h2 className="font-bold shrink-0">{section.label}</h2>
                 {!showAnswers && (
                   <p className="text-xs">
-                    {vertical ? section.instruction.replace('右の', '下の') : section.instruction}
+                    {vertical && section.key === 'reading'
+                      ? 'ことばの 左に よみを ひらがなで かきましょう。'
+                      : vertical
+                        ? section.instruction.replace('右の', '下の')
+                        : section.instruction}
                   </p>
                 )}
                 <span className="ml-auto text-xs shrink-0">
@@ -250,6 +294,8 @@ export function MiniTestPage({
                   section={section.key}
                   mixed={!separateSections}
                 />
+              ) : showAnswers && settings.writingDirection === 'vertical' ? (
+                <LandscapeAnswers rows={sectionRows} />
               ) : separateSections ? (
                 <HorizontalTestColumns rows={sectionRows} />
               ) : (
