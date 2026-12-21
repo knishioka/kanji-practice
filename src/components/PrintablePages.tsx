@@ -8,10 +8,11 @@ import {
   calculateRowsPerPage,
   createPageLayout,
   getAnswerPages,
+  getMiniTestPages,
   getQuestionColumnWidth,
   getTitleLineCount,
 } from '../utils/layout';
-import { groupQuestionsByPage, splitPageIntoColumns } from '../utils/pagePacking';
+import { flattenPages, groupQuestionsByPage, splitPageIntoColumns } from '../utils/pagePacking';
 import {
   AntonymQuestion,
   HomophoneQuestion,
@@ -106,10 +107,13 @@ export const PrintablePages = forwardRef<HTMLDivElement, Props>(function Printab
     [settings.mode, settings.cellSize, settings.pageCount, layoutOptions],
   );
 
-  // 生成時に高さで決めたページごとに分ける
+  // ミニテストだけは向きに合わせて生成済みの問題を再配置する。
   const pages = useMemo(
-    () => groupQuestionsByPage(questions, rowsPerPage),
-    [questions, rowsPerPage],
+    () =>
+      settings.mode === 'miniTest'
+        ? getMiniTestPages(questions, settings.writingDirection)
+        : groupQuestionsByPage(questions, rowsPerPage),
+    [questions, rowsPerPage, settings.mode, settings.writingDirection],
   );
   // 各ページの最初の問題番号（0始まり）
   const pageStarts = useMemo(
@@ -172,7 +176,7 @@ export const PrintablePages = forwardRef<HTMLDivElement, Props>(function Printab
 
   const mode = settings.mode;
   if (mode === 'miniTest') {
-    const rows = generateAnswerRows(questions, mode, rowsPerPage);
+    const rows = generateAnswerRows(flattenPages(pages), mode, rowsPerPage);
     return (
       <div ref={ref}>
         {pages.map((_, index) => (

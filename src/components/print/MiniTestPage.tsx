@@ -155,14 +155,12 @@ function VerticalTestRows({
   section: 'reading' | 'writing';
   mixed: boolean;
 }) {
-  const { bands, width, height, promptHeight } = getVerticalMiniTestLayout(section, mixed, rows);
-  const {
-    VERTICAL_BAND_GAP_MM,
-    VERTICAL_LABEL_HEIGHT_MM,
-    WRITING_BOX_MM,
-    READING_HEIGHT_MM,
-    READING_WIDTH_MM,
-  } = MINI_TEST_LAYOUT;
+  const { bands, width, height, promptHeight, boxWidth, boxHeight } = getVerticalMiniTestLayout(
+    section,
+    mixed,
+    rows,
+  );
+  const { VERTICAL_BAND_GAP_MM, VERTICAL_LABEL_HEIGHT_MM } = MINI_TEST_LAYOUT;
   return (
     <div className="flex flex-col" style={{ gap: `${VERTICAL_BAND_GAP_MM}mm` }}>
       {bands.map((band, i) => (
@@ -185,11 +183,7 @@ function VerticalTestRows({
                 <span className="text-[10px] text-gray-600">{row.miniTest?.points}点</span>
               </span>
               <div
-                className={
-                  section === 'reading'
-                    ? 'flex flex-row-reverse items-center'
-                    : 'flex flex-col items-center'
-                }
+                className="flex flex-col items-center"
                 style={{ gap: `${MINI_TEST_LAYOUT.GAP_MM}mm` }}
               >
                 <VerticalWord
@@ -199,19 +193,14 @@ function VerticalTestRows({
                   rubySize={MINI_TEST_LAYOUT.VERTICAL_RUBY_MM}
                   length={promptHeight}
                 />
-                {section === 'reading' ? (
-                  <span
-                    data-testid="reading-line"
-                    className="shrink-0 border-r border-gray-500"
-                    style={{ width: `${READING_HEIGHT_MM}mm`, height: `${READING_WIDTH_MM}mm` }}
-                  />
-                ) : (
-                  <span
-                    data-testid="writing-box"
-                    className="shrink-0 border border-gray-700"
-                    style={{ width: `${WRITING_BOX_MM}mm`, height: `${WRITING_BOX_MM}mm` }}
-                  />
-                )}
+                <span
+                  data-testid={section === 'reading' ? 'reading-box' : 'writing-box'}
+                  className="shrink-0 border border-gray-700"
+                  style={{
+                    width: `${boxWidth}mm`,
+                    height: `${boxHeight}mm`,
+                  }}
+                />
               </div>
             </li>
           ))}
@@ -229,8 +218,8 @@ export function MiniTestPage({
   currentPage = 1,
   totalPages = 1,
 }: Props) {
-  const separateSections = totalPages > 1;
   const vertical = !showAnswers && settings.writingDirection === 'vertical';
+  const separateSections = totalPages > 1 || (vertical && rows.length === 1);
   return (
     <div
       className="a4-page mx-auto shadow-lg print:shadow-none page-break flex flex-col"
@@ -256,7 +245,7 @@ export function MiniTestPage({
           <p>合格ライン 70点（練習の目安）</p>
         </div>
       )}
-      <div className={vertical ? 'flex flex-col gap-2' : 'flex justify-between'}>
+      <div className={vertical ? 'flex flex-row-reverse justify-between' : 'flex justify-between'}>
         {sections.map((section) => {
           const sectionRows = rows.filter((row) => row.miniTest?.section === section.key);
           if (!sectionRows.length) return null;
@@ -264,9 +253,9 @@ export function MiniTestPage({
             <section
               key={section.key}
               data-section={section.key}
-              className={separateSections || vertical ? 'w-full' : 'shrink-0'}
+              className={separateSections ? 'w-full' : 'shrink-0'}
               style={
-                separateSections || vertical
+                separateSections
                   ? undefined
                   : {
                       width: `${getQuestionColumnWidth(MINI_TEST_LAYOUT.COLUMNS, settings.writingDirection)}mm`,
@@ -278,7 +267,7 @@ export function MiniTestPage({
                 {!showAnswers && (
                   <p className="text-xs">
                     {vertical && section.key === 'reading'
-                      ? 'ことばの 左に よみを ひらがなで かきましょう。'
+                      ? 'ことばの 下の わくに、よみを ひらがなで かきましょう。'
                       : vertical
                         ? section.instruction.replace('右の', '下の')
                         : section.instruction}

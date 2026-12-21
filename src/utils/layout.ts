@@ -95,9 +95,38 @@ export function getQuestionColumnWidth(
   return (getPageSize(direction).contentWidth - (columns - 1) * QUESTION_COLUMNS.GAP_MM) / columns;
 }
 
-/** 少数のときは左右に読み・書きを並べ、多いときはセクションごとに改ページする。 */
-export function getMiniTestPage(index: number, total: number): number {
-  return total > MINI_TEST_PAGE_CAPACITY && index >= Math.ceil(total / 2) ? 1 : 0;
+/** 縦書きの読みは語の下に長い枠を置くため1枚1段。書きは2段に収まる。 */
+export function getMiniTestPageCounts(
+  total: number,
+  direction: Settings['writingDirection'] = 'horizontal',
+  reading = Math.ceil(total / 2),
+): number[] {
+  if (!total) return [];
+  const writing = total - reading;
+  if (direction === 'horizontal')
+    return total <= MINI_TEST_PAGE_CAPACITY &&
+      Math.max(reading, writing) <= MINI_TEST_LAYOUT.VERTICAL_COLUMNS
+      ? [total]
+      : [reading, writing].filter(Boolean);
+  const columns = MINI_TEST_LAYOUT.VERTICAL_COLUMNS;
+  if (total <= columns && reading <= Math.ceil(columns / 2)) return [total];
+  const readingPages =
+    reading <= columns ? [reading] : [Math.ceil(reading / 2), Math.floor(reading / 2)];
+  return [...readingPages, writing].filter(Boolean);
+}
+
+/** 出題順・配点は変えず、用紙の向きに合わせて区切り直す。 */
+export function getMiniTestPages<T extends Pick<Question, 'miniTest'>>(
+  rows: readonly T[],
+  direction: Settings['writingDirection'],
+) {
+  const reading = rows.filter((row) => row.miniTest?.section === 'reading').length;
+  let start = 0;
+  return getMiniTestPageCounts(rows.length, direction, reading).map((count) => {
+    const page = rows.slice(start, start + count);
+    start += count;
+    return page;
+  });
 }
 
 /** 問題が長くても解答欄の幅を固定し、語とふりがなをそれぞれ欄内に収める。 */
@@ -457,7 +486,9 @@ export function getVerticalReadingLayout(bandHeight: number, cellSize: number) {
       (beside ? 0 : ROW_LAYOUT.GAP_MM + VERTICAL_LAYOUT.READING_LINE_MM),
   );
   const line = beside ? available : available - cellSize - word - 2 * ROW_LAYOUT.GAP_MM;
-  const lineWidth = beside ? VERTICAL_LAYOUT.READING_LINE_WIDTH_MM : cellSize;
+  const lineWidth = beside
+    ? VERTICAL_LAYOUT.READING_LINE_WIDTH_MM
+    : Math.max(cellSize, VERTICAL_LAYOUT.READING_LINE_WIDTH_MM);
   return { line, lineWidth, word, beside };
 }
 
@@ -581,10 +612,11 @@ function getVerticalWidth(
         getVerticalBandHeight(mode, bands),
         size,
       );
-      return size + gap + (beside ? lineWidth + ROW_LAYOUT.GAP_MM : 0);
+      return gap + (beside ? size + lineWidth + ROW_LAYOUT.GAP_MM : Math.max(size, lineWidth));
     }
-    case 'confusable':
     case 'readingWriting':
+      return size + Math.max(size, VERTICAL_LAYOUT.READING_LINE_WIDTH_MM) + gap * 2;
+    case 'confusable':
       return 2 * size + gap * 2;
     case 'strokeSteps':
       return (
@@ -611,13 +643,21 @@ export function getVerticalMiniTestLayout<T>(
 ) {
   const m = MINI_TEST_LAYOUT;
   const reading = section === 'reading';
-  const columns = m.VERTICAL_COLUMNS;
-  const height = mixed ? m.VERTICAL_MIXED_HEIGHT_MM : m.VERTICAL_HEIGHT_MM;
+  const width = mixed
+    ? getQuestionColumnWidth(m.COLUMNS, 'vertical') / Math.ceil(m.VERTICAL_COLUMNS / 2)
+    : landscape.contentWidth / m.VERTICAL_COLUMNS;
+  const promptHeight = reading
+    ? m.VERTICAL_READING_PROMPT_MM
+    : m.VERTICAL_HEIGHT_MM - m.VERTICAL_LABEL_HEIGHT_MM - m.GAP_MM - m.WRITING_BOX_MM;
+  const boxWidth = reading ? m.VERTICAL_READING_BOX_WIDTH_MM : m.WRITING_BOX_MM;
+  const boxHeight = reading ? m.VERTICAL_READING_BOX_HEIGHT_MM : m.WRITING_BOX_MM;
   return {
-    bands: splitRows(rows, mixed ? 1 : 2),
-    height,
-    width: landscape.contentWidth / columns,
-    promptHeight: height - m.VERTICAL_LABEL_HEIGHT_MM - (reading ? 0 : m.GAP_MM + m.WRITING_BOX_MM),
+    bands: splitRows(rows, reading || rows.length < 2 ? 1 : 2),
+    height: m.VERTICAL_LABEL_HEIGHT_MM + promptHeight + m.GAP_MM + boxHeight,
+    width,
+    promptHeight,
+    boxWidth,
+    boxHeight,
   };
 }
 

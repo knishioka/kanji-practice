@@ -103,7 +103,7 @@ test('縦書きのプレビューは幅に合わせ、解答の表も同じA4横
   const sheets = page.locator('.a4-page');
   const answers = page.getByTestId('answer-sheet');
   await expect(sheets).toHaveCount(2);
-  await expect(answers.locator('tbody tr')).toHaveCount(16);
+  await expect(answers.locator('tbody tr')).toHaveCount(14);
   await expect(answers.locator('table')).toHaveCount(2);
   for (const width of [1280, 390]) {
     await page.setViewportSize({ width, height: 900 });
@@ -112,6 +112,9 @@ test('縦書きのプレビューは幅に合わせ、解答の表も同じA4横
     expect(paper!.x + paper!.width).toBeLessThanOrEqual(width + 1);
   }
   await page.emulateMedia({ media: 'print' });
+  const boxes = page.getByTestId('reading-box');
+  await expect(boxes).toHaveCount(14);
+  expect((await boxes.first().boundingBox())!.width).toBeCloseTo(mmToPx(15), 1);
   await answers.screenshot({ path: testInfo.outputPath('vertical-answers.png') });
   expectA4(await page.pdf({ preferCSSPageSize: true }), 2);
   await page.emulateMedia({ media: 'screen' });
@@ -131,10 +134,22 @@ test('ランダム出題のミニテストは向きを変えても同じ問題�
   const original = await answers.allTextContents();
   await page.getByRole('button', { name: '縦書き', exact: true }).click();
   await expect(page.getByTestId('vertical-band').first()).toBeVisible();
+  await expect(page.getByTestId('mini-test')).toHaveCount(3);
+  await expect(answers).toHaveText(original);
+  await page.getByRole('button', { name: '横書き', exact: true }).click();
+  await expect(page.getByTestId('mini-test')).toHaveCount(2);
   await expect(answers).toHaveText(original);
 });
 
-for (const count of [50, 26, 25]) {
+for (const [count, counts] of [
+  [50, [13, 12, 25]],
+  [27, [7, 7, 13]],
+  [26, [13, 13]],
+  [25, [13, 12]],
+  [14, [7, 7]],
+  [13, [13]],
+  [1, [1]],
+] as const) {
   test(`縦書きミニテスト ${count}問の記入欄、解答とPDF`, async ({ page }, testInfo) => {
     test.setTimeout(90000);
     await page.getByTestId('mode-selector-miniTest').click();
@@ -155,9 +170,20 @@ for (const count of [50, 26, 25]) {
       await page.reload();
     }
     const exam = page.getByTestId('mini-test');
-    const pages = count > 25 ? 2 : 1;
+    const pages = counts.length;
     await expect(exam).toHaveCount(pages);
+    await expect(page.getByText(`問題用紙 ${pages}枚（${count}問） ＋ 解答 1枚`)).toBeVisible();
     await expect(exam.locator('li')).toHaveCount(count);
+    expect(
+      await exam.evaluateAll((sheets) =>
+        sheets.map((sheet) => sheet.querySelectorAll('li').length),
+      ),
+    ).toEqual(counts);
+    expect(
+      await exam
+        .locator('li')
+        .evaluateAll((items) => items.map((item) => Number(item.dataset.questionNumber))),
+    ).toEqual(Array.from({ length: count }, (_, i) => i + 1));
     await expect(page.getByTestId('answer-sheet').locator('li strong')).toHaveCount(count);
     await page.emulateMedia({ media: 'print' });
     const overflowing = await page.locator('.a4-page').evaluateAll(
@@ -166,7 +192,7 @@ for (const count of [50, 26, 25]) {
           const paper = sheet.getBoundingClientRect();
           return [
             ...sheet.querySelectorAll(
-              'li, li > *, section, table, [data-testid="writing-box"], [data-testid="reading-line"]',
+              'li, li > *, section, table, [data-testid="writing-box"], [data-testid="reading-box"]',
             ),
           ]
             .filter((el) => {
@@ -183,9 +209,37 @@ for (const count of [50, 26, 25]) {
       mmToPx(15),
     );
     expect(overflowing).toEqual([]);
+    const reading = exam.locator('[data-section="reading"]');
+    await expect(reading.first()).toContainText('下の わく');
+    const misplaced = await reading.locator('li').evaluateAll((items) =>
+      items
+        .filter((item) => {
+          const box = item.querySelector('[data-testid="reading-box"]')!;
+          const prompt = box.previousElementSibling!.getBoundingClientRect();
+          const field = box.getBoundingClientRect();
+          const number = item.firstElementChild!.getBoundingClientRect();
+          const style = getComputedStyle(box);
+          const center = (rect: DOMRect) => rect.left + rect.width / 2;
+          return (
+            field.top <= prompt.bottom ||
+            prompt.top < number.bottom - 1 ||
+            Math.abs(center(field) - center(prompt)) > 1 ||
+            Math.abs(center(field) - center(number)) > 1 ||
+            [
+              style.borderTopWidth,
+              style.borderRightWidth,
+              style.borderBottomWidth,
+              style.borderLeftWidth,
+            ].some((width) => parseFloat(width) < 1) ||
+            box.childElementCount !== 0
+          );
+        })
+        .map((item) => item.dataset.questionNumber),
+    );
+    expect(misplaced).toEqual([]);
     for (const [testid, w, h] of [
       ['writing-box', 15, 15],
-      ['reading-line', 12, 50],
+      ['reading-box', 15, 80],
     ] as const) {
       const fields = exam.getByTestId(testid);
       await expect(fields).toHaveCount(

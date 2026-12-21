@@ -189,6 +189,12 @@ describe('useStore - practice history', () => {
       questionCount: 3,
       settings: { pageCount: 7 },
     });
+    useStore.getState().setSettings({ writingDirection: 'vertical', showAnswerSheet: true });
+    useStore.getState().addPracticeHistory(50);
+    expect(useStore.getState().practiceHistory[0].pageCount).toBe(3);
+    useStore.getState().setSettings({ writingDirection: 'horizontal' });
+    useStore.getState().addPracticeHistory(50);
+    expect(useStore.getState().practiceHistory[0].pageCount).toBe(2);
   });
 
   it('defaults review off at 20% and persists and restores its settings', async () => {

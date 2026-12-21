@@ -23,6 +23,8 @@ import {
   calculateSafePracticeCount,
   createPageLayout,
   getConfusableWordColumnWidth,
+  getMiniTestPageCounts,
+  getMiniTestPages,
   getOkuriganaLayout,
   getPageContentHeight,
   getPageSize,
@@ -107,7 +109,7 @@ describe('layout utilities', () => {
       expect(layout.columns).toBe(2);
       expect(layout.capacity(0)).toBe(A4.SAFE_CONTENT_HEIGHT_MM);
       expect(layout.capacity(1)).toBe(layout.capacity(0));
-      expect(calculateRowsPerPage(15, 'reading', options)).toBe(16);
+      expect(calculateRowsPerPage(15, 'reading', options)).toBe(14);
       expect(calculateRowsPerPage(15, 'writing', options)).toBe(14);
       expect(getVerticalBandHeight('reading', 2) * 2).toBeLessThan(
         getPageContentHeight(0, 2, 'reading', 'vertical'),
@@ -122,30 +124,63 @@ describe('layout utilities', () => {
       expect(lines[1][0].reading).toBe('がっこう');
       expect(calculateMaxSentencePracticeRows(25, 'vertical')).toBe(3);
     });
-    it('25問までの混合用紙と50問用の用紙の両方で解答欄の場所を確保する', () => {
+    it('縦書きの混合・単独どちらの用紙でも読みの枠を語の下に確保する', () => {
       for (const mixed of [true, false]) {
         const reading = getVerticalMiniTestLayout('reading', mixed, []);
         const writing = getVerticalMiniTestLayout('writing', mixed, []);
-        expect(reading.width).toBeGreaterThanOrEqual(12 + 6 + 1.5);
-        expect(reading.promptHeight).toBeGreaterThanOrEqual(50);
+        expect(reading.width).toBeGreaterThanOrEqual(15 + 3);
+        expect(reading.height - reading.promptHeight).toBeGreaterThanOrEqual(80);
         expect(writing.width).toBeGreaterThanOrEqual(15);
         expect(writing.height - writing.promptHeight).toBeGreaterThanOrEqual(15);
       }
     });
-    it('ミニテストは番号を保ち、縦書きの読み・書きを最大13問ずつに分ける', () => {
+    it('ミニテストは1〜50問で読みを1段、書きを最大2段に収め、問題順を変えない', () => {
+      expect(getMiniTestPageCounts(0, 'vertical')).toEqual([]);
+      for (let total = 1; total <= 50; total++) {
+        const items = Array.from({ length: total }, (_, i) => ({
+          id: i,
+          miniTest: {
+            section: i < Math.ceil(total / 2) ? ('reading' as const) : ('writing' as const),
+            points: 1,
+          },
+        }));
+        const pages = getMiniTestPages(items, 'vertical');
+        expect(pages.flat()).toEqual(items);
+        expect(pages).toHaveLength(total <= 13 ? 1 : total <= 26 ? 2 : 3);
+        expect(getMiniTestPages(items, 'horizontal')).toHaveLength(total <= 25 ? 1 : 2);
+        for (const page of pages) {
+          expect(page.length).toBeGreaterThan(0);
+          const reading = page.filter((item) => item.miniTest.section === 'reading');
+          expect(reading.length).toBeLessThanOrEqual(13);
+          if (pages.length > 1) expect([0, page.length]).toContain(reading.length);
+        }
+      }
+    });
+    it('例語が不足したときも、実際の読み・書きの境目で改ページする', () => {
+      const reading = { miniTest: { section: 'reading' as const, points: 2 } };
+      const writing = { miniTest: { section: 'writing' as const, points: 2 } };
+      const questions = [...Array(24).fill(reading), ...Array(25).fill(writing)];
+      expect(getMiniTestPages(questions, 'vertical').map((page) => page.length)).toEqual([
+        12, 12, 25,
+      ]);
+      expect(getMiniTestPages(questions, 'horizontal').map((page) => page.length)).toEqual([
+        24, 25,
+      ]);
+    });
+    it('書きは2段まで使い、読みは段を切らず語の下に解答欄を置く', () => {
       const rows = Array.from({ length: 25 }, (_, i) => i + 1);
-      const reading = getVerticalMiniTestLayout('reading', false, rows).bands;
+      const reading = getVerticalMiniTestLayout('reading', false, rows.slice(0, 13)).bands;
       const writing = getVerticalMiniTestLayout('writing', false, rows).bands;
-      expect(reading.map((band) => band.length)).toEqual([13, 12]);
+      expect(reading.map((band) => band.length)).toEqual([13]);
       expect(writing.map((band) => band.length)).toEqual([13, 12]);
-      expect(reading.flat()).toEqual(rows);
+      expect(reading.flat()).toEqual(rows.slice(0, 13));
       expect(writing.flat()).toEqual(rows);
-      expect(splitRows(rows)).toEqual(reading);
+      expect(splitRows(rows)).toEqual(writing);
       expect(
-        getVerticalMiniTestLayout('writing', true, rows.slice(0, 12)).bands.map(
+        getVerticalMiniTestLayout('writing', true, rows.slice(0, 6)).bands.map(
           (band) => band.length,
         ),
-      ).toEqual([12]);
+      ).toEqual([3, 3]);
       expect(getVerticalMiniTestLayout('reading', true, []).bands).toEqual([]);
     });
   });

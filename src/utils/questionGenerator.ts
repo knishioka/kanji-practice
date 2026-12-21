@@ -14,8 +14,8 @@ import type {
   Question,
   ReviewRatio,
 } from '../types';
-import { getMiniTestPage } from './layout';
-import { type PackLayout, type PackUnit, packQuestions } from './pagePacking';
+import { getMiniTestPages } from './layout';
+import { flattenPages, type PackLayout, type PackUnit, packQuestions } from './pagePacking';
 import { selectReviewKanji } from './reviewKanji';
 import { getSentencePlainText, isKanjiChar } from './sentenceRuby';
 import { MAX_DUE_REVIEW_SHARE } from './spacedReview';
@@ -565,16 +565,16 @@ export function generateMiniTestQuestions(
   if (!items.length) return [];
   const basePoints = Math.floor(MINI_TEST_TOTAL_POINTS / items.length);
   const extraPoints = MINI_TEST_TOTAL_POINTS % items.length;
-  return items.map(({ kanji, example, writing }, index) => ({
+  const questions = items.map<Question>(({ kanji, example, writing }, index) => ({
     kanji,
     example,
     reading: example.reading,
-    page: getMiniTestPage(index, items.length),
     miniTest: {
       section: writing ? 'writing' : 'reading',
       points: basePoints + (index < extraPoints ? 1 : 0),
     },
   }));
+  return flattenPages(getMiniTestPages(questions, 'horizontal'));
 }
 
 /**

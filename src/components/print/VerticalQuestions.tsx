@@ -56,8 +56,8 @@ function VerticalReading({ question, settings, bandHeight }: ItemProps) {
     >
       {prompt}
       <div
-        data-testid="reading-line"
-        className="border-r border-gray-500"
+        data-testid="reading-box"
+        className="shrink-0 border border-gray-700"
         style={{ width: `${lineWidth}mm`, height: `${line}mm` }}
       />
     </div>
@@ -197,7 +197,7 @@ function VerticalBody(props: ItemProps) {
           <WritingCell size={cellSize} gridStyle="none" />
           <VerticalText text="部首名" size={labelSize} />
           <div
-            className="border-r border-gray-500"
+            className="shrink-0 border border-gray-700"
             style={{ width: `${cellSize}mm`, height: `${radicalLine}mm` }}
           />
         </>
