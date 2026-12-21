@@ -1,7 +1,9 @@
 import { forwardRef, useCallback, useRef, useState } from 'react';
 import { useReactToPrint } from 'react-to-print';
+import { A4 } from '../constants/print';
 import { useStore } from '../store/useStore';
 import type { Settings } from '../types';
+import { getPageSize } from '../utils/layout';
 import { getQuestionKanjiChars } from '../utils/pagePacking';
 import { generateFilename, generatePDF } from '../utils/pdf';
 import { runAndRecordOnSuccess } from '../utils/practiceHistory';
@@ -17,6 +19,7 @@ export const PrintPreview = forwardRef<HTMLDivElement, Props>(function PrintPrev
 ) {
   const contentRef = useRef<HTMLDivElement>(null);
   const { settings, questions, addPracticeHistory } = useStore();
+  const paper = getPageSize(settings.writingDirection);
   const [isGeneratingPDF, setIsGeneratingPDF] = useState(false);
   const printSnapshotRef = useRef<{
     settings: Settings;
@@ -55,7 +58,7 @@ export const PrintPreview = forwardRef<HTMLDivElement, Props>(function PrintPrev
     setIsGeneratingPDF(true);
     try {
       await runAndRecordOnSuccess(
-        () => generatePDF(contentRef.current!, generateFilename(exportedSettings.title)),
+        () => generatePDF(contentRef.current!, generateFilename(exportedSettings.title), paper),
         () => addPracticeHistory(questions.length, kanjiChars, exportedSettings),
       );
     } catch (error) {
@@ -137,8 +140,17 @@ export const PrintPreview = forwardRef<HTMLDivElement, Props>(function PrintPrev
         </button>
       </div>
 
-      {/* プレビュー - PrintablePagesコンポーネントを使用 */}
-      <PrintablePages ref={setRefs} questions={questions} settings={settings} />
+      <style>{`
+        @page { size: A4 ${paper.orientation}; margin: 0; }
+        :root {
+          --paper-width: ${paper.width}mm;
+          --paper-height: ${paper.height}mm;
+          --paper-margin: ${A4.MARGIN_MM}mm;
+        }
+      `}</style>
+      <div className={paper.orientation === 'landscape' ? 'landscape-preview' : undefined}>
+        <PrintablePages ref={setRefs} questions={questions} settings={settings} />
+      </div>
     </div>
   );
 });

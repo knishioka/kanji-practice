@@ -143,8 +143,9 @@ export function SettingsPanel() {
 
   // 最大練習マス数
   const maxPracticeColumns = useMemo(
-    () => calculateModeMaxPracticeCount(settings.mode, settings.cellSize),
-    [settings.mode, settings.cellSize],
+    () =>
+      calculateModeMaxPracticeCount(settings.mode, settings.cellSize, settings.writingDirection),
+    [settings.mode, settings.cellSize, settings.writingDirection],
   );
 
   // 例文写経の最大練習行数（cellSizeに応じて動的）

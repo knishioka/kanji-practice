@@ -1,11 +1,10 @@
 import { SENTENCE_LAYOUT, SENTENCE_WRITING_LAYOUT, VERTICAL_LAYOUT } from '../../constants/print';
 import type { Question, Settings } from '../../types';
-import { getVerticalPracticeRows, getVerticalSentenceLines } from '../../utils/layout';
 import {
-  getClozeSegmentWidth,
-  getSentenceWritingSegments,
-  splitClozeLines,
-} from '../../utils/sentenceCloze';
+  getVerticalClozeLines,
+  getVerticalPracticeRows,
+  getVerticalSentenceLines,
+} from '../../utils/layout';
 import { WritingCell } from '../WritingGrid';
 import { VerticalGlyph, VerticalText } from './VerticalText';
 
@@ -16,8 +15,8 @@ interface Props {
 
 export function VerticalSentence({ question, settings }: Props) {
   const { cellSize, gridStyle } = settings;
-  const rows = getVerticalPracticeRows(cellSize, settings.sentencePracticeRows);
   const lines = getVerticalSentenceLines(question.sentence ?? '', cellSize);
+  const rows = getVerticalPracticeRows(cellSize, settings.sentencePracticeRows, lines.length);
   const rubyWidth = cellSize * SENTENCE_LAYOUT.FURIGANA_PADDING_RATIO;
   return (
     <div className="flex flex-row-reverse" style={{ gap: `${VERTICAL_LAYOUT.COLUMN_GAP_MM}mm` }}>
@@ -73,7 +72,7 @@ export function VerticalCloze({ question, settings, bandHeight }: Props & { band
   const { cellSize } = settings;
   const { RUBY_RATIO, RUBY_ROW_RATIO, BOX_RATIO, BOX_GAP_MM, LINE_GAP_MM } =
     SENTENCE_WRITING_LAYOUT;
-  const lines = splitClozeLines(getSentenceWritingSegments(question), cellSize, bandHeight);
+  const lines = getVerticalClozeLines(question, cellSize, bandHeight);
   const boxSize = cellSize * BOX_RATIO;
   return (
     <div
@@ -83,8 +82,7 @@ export function VerticalCloze({ question, settings, bandHeight }: Props & { band
     >
       {lines.map((line, index) => (
         <div key={index}>
-          {line.map((segment, i) => {
-            const length = getClozeSegmentWidth(segment, cellSize);
+          {line.map(({ segment, length }, i) => {
             return (
               <div
                 key={i}

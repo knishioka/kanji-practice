@@ -1,15 +1,16 @@
 import {
   ANTONYM_LAYOUT,
   HOMOPHONE_LAYOUT,
+  OKURIGANA_CELLS,
   QUESTION_COLUMNS,
   ROW_LAYOUT,
   VERTICAL_LAYOUT,
 } from '../../constants/print';
 import type { Question, Settings } from '../../types';
 import {
-  getOkuriganaLayout,
   getVerticalBandHeight,
   getVerticalHomophone,
+  getVerticalItemLayout,
   getVerticalReadingLayout,
   type PageLayout,
 } from '../../utils/layout';
@@ -37,8 +38,8 @@ const cellGap = { gap: `${ROW_LAYOUT.CELL_GAP_MM}mm` };
 
 function VerticalReading({ question, settings, bandHeight }: ItemProps) {
   const { cellSize } = settings;
-  const { word, line } = getVerticalReadingLayout(bandHeight, cellSize);
-  return (
+  const { word, line, lineWidth, beside } = getVerticalReadingLayout(bandHeight, cellSize);
+  const prompt = (
     <div className="flex flex-col items-center" style={columnGap}>
       <WritingCell size={cellSize} char={question.kanji.char} gridStyle="none" />
       <VerticalWord
@@ -46,16 +47,24 @@ function VerticalReading({ question, settings, bandHeight }: ItemProps) {
         size={cellSize * VERTICAL_LAYOUT.WORD_RATIO}
         length={word}
       />
+    </div>
+  );
+  return (
+    <div
+      className={beside ? 'flex flex-row-reverse' : 'flex flex-col items-center'}
+      style={columnGap}
+    >
+      {prompt}
       <div
         data-testid="reading-line"
         className="border-r border-gray-500"
-        style={{ width: `${cellSize}mm`, height: `${line}mm` }}
+        style={{ width: `${lineWidth}mm`, height: `${line}mm` }}
       />
     </div>
   );
 }
 
-function VerticalWriting({ question, settings, practiceCount }: ItemProps) {
+function VerticalWriting({ question, settings, practiceCount, bandHeight }: ItemProps) {
   const { cellSize, gridStyle, showHint } = settings;
   return (
     <div className="flex flex-col items-center" style={columnGap}>
@@ -65,7 +74,7 @@ function VerticalWriting({ question, settings, practiceCount }: ItemProps) {
           reading={question.reading}
           size={cellSize * VERTICAL_LAYOUT.WORD_RATIO}
           rubySize={cellSize * VERTICAL_LAYOUT.RUBY_RATIO}
-          length={cellSize * VERTICAL_LAYOUT.PROMPT_LENGTH_RATIO}
+          length={getVerticalItemLayout(bandHeight, cellSize).writingPrompt}
         />
       </div>
       <div className="flex flex-col" style={cellGap}>
@@ -134,9 +143,15 @@ function VerticalHomophone({ question, settings, bandHeight }: ItemProps) {
 function VerticalBody(props: ItemProps) {
   const { settings, question, practiceCount } = props;
   const { mode, cellSize, gridStyle } = settings;
-  const labelSize = cellSize * VERTICAL_LAYOUT.RUBY_RATIO;
+  const {
+    labelSize,
+    antonymLabel,
+    radicalLine,
+    strokeCountPrompt,
+    okuriganaPrompt,
+    confusablePrompt,
+  } = getVerticalItemLayout(props.bandHeight, cellSize);
   const wordSize = cellSize * VERTICAL_LAYOUT.WORD_RATIO;
-  const promptLength = cellSize * VERTICAL_LAYOUT.PROMPT_LENGTH_RATIO;
   switch (mode) {
     case 'reading':
       return <VerticalReading {...props} />;
@@ -158,17 +173,13 @@ function VerticalBody(props: ItemProps) {
     case 'okurigana': {
       const data = question.okuriganaQuestion;
       if (!data) return null;
-      const { count, boxSize, readingWidth, readingSize } = getOkuriganaLayout(
-        cellSize,
-        question.reading.length,
-      );
       return (
         <>
-          <VerticalWord text={question.reading} size={readingSize} length={readingWidth} />
+          <VerticalWord text={question.reading} size={wordSize} length={okuriganaPrompt} />
           <WritingCell size={cellSize} char={data.stem} gridStyle="none" />
           <div className="flex flex-col" style={cellGap}>
-            {Array.from({ length: count }, (_, i) => (
-              <WritingCell key={i} size={boxSize} gridStyle={gridStyle} />
+            {Array.from({ length: OKURIGANA_CELLS }, (_, i) => (
+              <WritingCell key={i} size={cellSize} gridStyle={gridStyle} />
             ))}
           </div>
         </>
@@ -187,7 +198,7 @@ function VerticalBody(props: ItemProps) {
           <VerticalText text="部首名" size={labelSize} />
           <div
             className="border-r border-gray-500"
-            style={{ width: `${cellSize}mm`, height: `${VERTICAL_LAYOUT.READING_LINE_MM}mm` }}
+            style={{ width: `${cellSize}mm`, height: `${radicalLine}mm` }}
           />
         </>
       );
@@ -195,7 +206,7 @@ function VerticalBody(props: ItemProps) {
       return (
         <>
           <WritingCell char={question.kanji.char} size={cellSize} gridStyle="none" />
-          <VerticalWord text={question.reading} size={labelSize} length={promptLength} />
+          <VerticalWord text={question.reading} size={labelSize} length={strokeCountPrompt} />
           <WritingCell size={cellSize} gridStyle="none" />
           <VerticalText text="画" size={labelSize} />
           {question.example && (
@@ -204,7 +215,7 @@ function VerticalBody(props: ItemProps) {
               reading={question.example.reading}
               size={wordSize}
               rubySize={labelSize}
-              length={promptLength}
+              length={strokeCountPrompt}
             />
           )}
         </>
@@ -215,10 +226,7 @@ function VerticalBody(props: ItemProps) {
       const opposite = data.type === 'antonym';
       return (
         <>
-          <VerticalText
-            text={opposite ? '【対義語】' : '【類義語】'}
-            size={cellSize * ANTONYM_LAYOUT.LABEL_FONT_RATIO}
-          />
+          <VerticalText text={opposite ? '【対義語】' : '【類義語】'} size={antonymLabel} />
           <WritingCell char={data.sourceKanji} size={cellSize} gridStyle="none" />
           <span
             className="leading-none"
@@ -241,22 +249,24 @@ function VerticalBody(props: ItemProps) {
       const data = question.confusableQuestion;
       if (!data) return null;
       return (
-        <>
+        <div className="flex flex-row-reverse items-center" style={columnGap}>
           <VerticalWord
             text={data.wrongWord}
             reading={data.reading}
             size={wordSize}
             rubySize={labelSize}
-            length={promptLength}
+            length={confusablePrompt}
           />
-          <div aria-label="まちがっている字">
-            <WritingCell size={cellSize} gridStyle="cross" />
+          <div className="flex flex-col items-center">
+            <div aria-label="まちがっている字">
+              <WritingCell size={cellSize} gridStyle="cross" />
+            </div>
+            <span>↓</span>
+            <div aria-label="正しい字">
+              <WritingCell size={cellSize} gridStyle="cross" />
+            </div>
           </div>
-          <span>↓</span>
-          <div aria-label="正しい字">
-            <WritingCell size={cellSize} gridStyle="cross" />
-          </div>
-        </>
+        </div>
       );
     }
     case 'strokeOrder':
@@ -338,7 +348,7 @@ export function VerticalQuestions({
           >
             {band.map(({ question, number }) => (
               <div
-                className={`flex justify-center shrink-0 ${props.settings.mode === 'readingWriting' || props.settings.mode === 'homophone' ? 'border-l last:border-l-0 border-gray-300' : ''}`}
+                className={`flex justify-center shrink-0 ${['readingWriting', 'homophone', 'confusable'].includes(props.settings.mode) ? 'border-l last:border-l-0 border-gray-300' : ''}`}
                 key={number}
                 data-question-number={number}
                 style={{ width: `${layout.heightOf(question)}mm` }}

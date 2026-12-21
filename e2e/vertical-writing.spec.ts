@@ -3,6 +3,17 @@ import { expect, test } from '@playwright/test';
 import { getKanjiByGrade } from '../src/data/kanji';
 import { mmToPx } from '../src/utils/units';
 
+function expectA4(pdf: Buffer, count: number, landscape = true) {
+  const boxes = [
+    ...pdf.toString('latin1').matchAll(/\/MediaBox\s*\[\s*0\s+0\s+([\d.]+)\s+([\d.]+)/g),
+  ];
+  expect(boxes).toHaveLength(count);
+  for (const [, width, height] of boxes) {
+    expect(Math.abs((Number(width) * 25.4) / 72 - (landscape ? 297 : 210))).toBeLessThan(0.5);
+    expect(Math.abs((Number(height) * 25.4) / 72 - (landscape ? 210 : 297))).toBeLessThan(0.5);
+  }
+}
+
 test.beforeEach(async ({ page }) => {
   await page.clock.setFixedTime(new Date('2026-01-01T12:00:00Z'));
   await page.goto('/');
@@ -46,6 +57,7 @@ test('書き練習の向きが保存され、縦書きの語の右に読み、�
   await expect(page.getByTestId('vertical-band')).toHaveCount(1);
   await horizontal.click();
   await expect(page.getByTestId('vertical-band')).toHaveCount(0);
+  expectA4(await page.pdf({ preferCSSPageSize: true }), 1, false);
   await expect(page.getByRole('button', { name: '1列（少なめ）' })).toHaveAttribute(
     'aria-pressed',
     'true',
@@ -70,17 +82,45 @@ for (const mode of ['sentence', 'sentenceWriting'] as const) {
     await expect(page.getByTestId('vertical-questions')).toHaveCount(2);
     await page.emulateMedia({ media: 'print' });
     const print = await page.pdf({ preferCSSPageSize: true });
-    expect(print.toString('latin1').match(/\/Type \/Page\b/g)).toHaveLength(2);
+    expectA4(print, 2);
     await page.emulateMedia({ media: 'screen' });
     const download = page.waitForEvent('download');
     await page.getByRole('button', { name: 'PDF保存', exact: true }).click();
     const file = testInfo.outputPath(`vertical-${mode}.pdf`);
     await (await download).saveAs(file);
     const pdf = await readFile(file);
-    expect(pdf.toString('latin1').match(/\/Type \/Page\b/g)).toHaveLength(2);
+    expectA4(pdf, 2);
     await testInfo.attach(`vertical-${mode}.pdf`, { body: pdf, contentType: 'application/pdf' });
   });
 }
+
+test('縦書きのプレビューは幅に合わせ、解答の表も同じA4横置きで印刷する', async ({
+  page,
+}, testInfo) => {
+  await page.getByTestId('mode-selector-reading').click();
+  await page.getByRole('button', { name: '縦書き', exact: true }).click();
+  await page.getByLabel('解答ページをつける').check();
+  const sheets = page.locator('.a4-page');
+  const answers = page.getByTestId('answer-sheet');
+  await expect(sheets).toHaveCount(2);
+  await expect(answers.locator('tbody tr')).toHaveCount(16);
+  await expect(answers.locator('table')).toHaveCount(2);
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    const paper = await sheets.first().boundingBox();
+    expect(paper!.width / paper!.height).toBeCloseTo(297 / 210, 1);
+    expect(paper!.x + paper!.width).toBeLessThanOrEqual(width + 1);
+  }
+  await page.emulateMedia({ media: 'print' });
+  await answers.screenshot({ path: testInfo.outputPath('vertical-answers.png') });
+  expectA4(await page.pdf({ preferCSSPageSize: true }), 2);
+  await page.emulateMedia({ media: 'screen' });
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'PDF保存', exact: true }).click();
+  const file = testInfo.outputPath('vertical-answers.pdf');
+  await (await download).saveAs(file);
+  expectA4(await readFile(file), 2);
+});
 
 test('ランダム出題のミニテストは向きを変えても同じ問題を印刷できる', async ({ page }) => {
   await page.getByLabel('ランダム出題').check();
@@ -94,13 +134,13 @@ test('ランダム出題のミニテストは向きを変えても同じ問題�
   await expect(answers).toHaveText(original);
 });
 
-for (const count of [50, 25]) {
+for (const count of [50, 26, 25]) {
   test(`縦書きミニテスト ${count}問の記入欄、解答とPDF`, async ({ page }, testInfo) => {
     test.setTimeout(90000);
     await page.getByTestId('mode-selector-miniTest').click();
     await page.getByRole('button', { name: '縦書き', exact: true }).click();
     await page.getByLabel('解答ページをつける').check();
-    if (count === 25) {
+    if (count < 50) {
       await page.evaluate(
         (excluded) => {
           const key = 'kanji-practice-settings';
@@ -115,11 +155,34 @@ for (const count of [50, 25]) {
       await page.reload();
     }
     const exam = page.getByTestId('mini-test');
-    const pages = count === 50 ? 2 : 1;
+    const pages = count > 25 ? 2 : 1;
     await expect(exam).toHaveCount(pages);
     await expect(exam.locator('li')).toHaveCount(count);
     await expect(page.getByTestId('answer-sheet').locator('li strong')).toHaveCount(count);
     await page.emulateMedia({ media: 'print' });
+    const overflowing = await page.locator('.a4-page').evaluateAll(
+      (sheets, margin) =>
+        sheets.flatMap((sheet) => {
+          const paper = sheet.getBoundingClientRect();
+          return [
+            ...sheet.querySelectorAll(
+              'li, li > *, section, table, [data-testid="writing-box"], [data-testid="reading-line"]',
+            ),
+          ]
+            .filter((el) => {
+              const rect = el.getBoundingClientRect();
+              return (
+                rect.bottom > paper.bottom - margin + 1 ||
+                rect.left < paper.left + margin - 1 ||
+                rect.right > paper.right - margin + 1 ||
+                el.scrollWidth > el.clientWidth + 1
+              );
+            })
+            .map((el) => el.outerHTML.slice(0, 80));
+        }),
+      mmToPx(15),
+    );
+    expect(overflowing).toEqual([]);
     for (const [testid, w, h] of [
       ['writing-box', 15, 15],
       ['reading-line', 12, 50],
@@ -139,14 +202,14 @@ for (const count of [50, 25]) {
       await exam.nth(i).screenshot({ path: testInfo.outputPath(`vertical-${count}-${i}.png`) });
     }
     const print = await page.pdf({ preferCSSPageSize: true });
-    expect(print.toString('latin1').match(/\/Type \/Page\b/g)).toHaveLength(pages + 1);
+    expectA4(print, pages + 1);
     await page.emulateMedia({ media: 'screen' });
     const download = page.waitForEvent('download');
     await page.getByRole('button', { name: 'PDF保存', exact: true }).click();
     const file = testInfo.outputPath(`mini-${count}.pdf`);
     await (await download).saveAs(file);
     const pdf = await readFile(file);
-    expect(pdf.toString('latin1').match(/\/Type \/Page\b/g)).toHaveLength(pages + 1);
+    expectA4(pdf, pages + 1);
     await testInfo.attach('縦書きミニテスト', { body: pdf, contentType: 'application/pdf' });
   });
 }

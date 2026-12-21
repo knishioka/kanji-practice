@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { A4 } from '../constants/print';
+import { useStore } from '../store/useStore';
+import { getPageSize } from '../utils/layout';
 import { type LayoutValidation, validateLayout } from '../utils/pdf';
-import { mmToPx } from '../utils/units';
 
 interface Props {
   targetRef: React.RefObject<HTMLElement | null>;
@@ -9,6 +10,8 @@ interface Props {
 }
 
 export function DebugOverlay({ targetRef, enabled = false }: Props) {
+  const direction = useStore((state) => state.settings.writingDirection);
+  const paper = getPageSize(direction);
   const [isVisible, setIsVisible] = useState(enabled);
   const [validation, setValidation] = useState<LayoutValidation | null>(null);
   const [showGuides, setShowGuides] = useState(true);
@@ -24,9 +27,9 @@ export function DebugOverlay({ targetRef, enabled = false }: Props) {
 
     // 最初のページを検証
     const firstPage = pages[0] as HTMLElement;
-    const result = validateLayout(firstPage);
+    const result = validateLayout(firstPage, getPageSize(direction));
     setValidation(result);
-  }, [targetRef]);
+  }, [targetRef, direction]);
 
   useEffect(() => {
     if (isVisible) {
@@ -119,7 +122,7 @@ export function DebugOverlay({ targetRef, enabled = false }: Props) {
                 <span>ページ幅:</span>
                 <span
                   className={
-                    Math.abs(validation.measurements.pageWidth - A4.WIDTH_MM) > 5
+                    Math.abs(validation.measurements.pageWidth - paper.width) > 5
                       ? 'text-red-600'
                       : ''
                   }
@@ -131,7 +134,7 @@ export function DebugOverlay({ targetRef, enabled = false }: Props) {
                 <span>コンテンツ幅:</span>
                 <span
                   className={
-                    validation.measurements.contentWidth > A4.WIDTH_MM - A4.MARGIN_MM * 2
+                    validation.measurements.contentWidth > paper.contentWidth + 1
                       ? 'text-red-600'
                       : ''
                   }
@@ -149,13 +152,13 @@ export function DebugOverlay({ targetRef, enabled = false }: Props) {
               <div className="grid grid-cols-2 gap-1 pl-2">
                 <span>用紙サイズ:</span>
                 <span>
-                  {A4.WIDTH_MM}mm × {A4.HEIGHT_MM}mm
+                  {paper.width}mm × {paper.height}mm
                 </span>
                 <span>余白:</span>
                 <span>{A4.MARGIN_MM}mm</span>
                 <span>印刷可能領域:</span>
                 <span>
-                  {A4.WIDTH_MM - A4.MARGIN_MM * 2}mm × {A4.HEIGHT_MM - A4.MARGIN_MM * 2}mm
+                  {paper.contentWidth}mm × {paper.contentHeight}mm
                 </span>
               </div>
             </div>
@@ -187,13 +190,15 @@ export function DebugOverlay({ targetRef, enabled = false }: Props) {
       </div>
 
       {/* ガイドラインオーバーレイ */}
-      {showGuides && targetRef.current && <DebugGuides targetRef={targetRef} />}
+      {showGuides && targetRef.current && (
+        <DebugGuides key={direction} targetRef={targetRef} paper={paper} />
+      )}
     </div>
   );
 }
 
 // ガイドラインオーバーレイ
-function DebugGuides({ targetRef }: { targetRef: React.RefObject<HTMLElement | null> }) {
+function DebugGuides({ targetRef, paper }: Props & { paper: ReturnType<typeof getPageSize> }) {
   const [rect, setRect] = useState<DOMRect | null>(null);
 
   useEffect(() => {
@@ -219,7 +224,7 @@ function DebugGuides({ targetRef }: { targetRef: React.RefObject<HTMLElement | n
   if (!rect) return null;
 
   // 余白をpxに変換
-  const marginPx = mmToPx(A4.MARGIN_MM);
+  const marginPx = (rect.width * A4.MARGIN_MM) / paper.width;
 
   return (
     <div
@@ -240,7 +245,7 @@ function DebugGuides({ targetRef }: { targetRef: React.RefObject<HTMLElement | n
 
       {/* ラベル */}
       <div className="absolute -top-5 left-0 text-blue-500 text-xs bg-white px-1">
-        印刷可能領域 (180mm × 267mm)
+        印刷可能領域 ({paper.contentWidth}mm × {paper.contentHeight}mm)
       </div>
     </div>
   );

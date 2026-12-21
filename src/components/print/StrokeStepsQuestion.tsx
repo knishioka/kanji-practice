@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { ROW_LAYOUT, STROKE_STEPS_LAYOUT } from '../../constants/print';
 import type { GridStyle, Question } from '../../types';
 import { extractKanjiVGStrokes, fetchKanjiVGSvg } from '../../utils/kanjiVG';
-import { getStrokeStepSize, getVerticalStepSize } from '../../utils/layout';
+import { getStrokeStepSize, getVerticalStepSize, getVerticalStepWidth } from '../../utils/layout';
 import { WritingCell } from '../WritingGrid';
 
 interface Props {
@@ -91,7 +91,10 @@ export function StrokeStepsQuestion({
       {/* 1段目: 番号・画数・書き順ステップ */}
       <div
         className={vertical ? 'flex flex-col items-center text-center' : 'flex items-start'}
-        style={{ gap: `${ROW_LAYOUT.GAP_MM}mm`, width: vertical ? `${stepSize}mm` : undefined }}
+        style={{
+          gap: `${ROW_LAYOUT.GAP_MM}mm`,
+          width: vertical ? `${getVerticalStepWidth(stepSize)}mm` : undefined,
+        }}
       >
         <div
           className="text-sm text-gray-600 shrink-0"
