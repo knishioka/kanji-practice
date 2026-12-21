@@ -13,8 +13,8 @@ import type {
 import {
   calculateMaxSentencePracticeRows,
   calculateRecommendedPracticeColumns,
-  calculateRowsPerPage,
   calculateStoredPracticeColumnsLimit,
+  getMiniTestPageCounts,
 } from '../utils/layout';
 import { MAX_PRACTICE_HISTORY } from '../utils/practiceHistory';
 import { recordReviewResult, toDateKey } from '../utils/spacedReview';
@@ -94,7 +94,7 @@ function createPracticeHistoryEntry(
     mode: settings.mode,
     pageCount:
       settings.mode === 'miniTest'
-        ? Math.ceil(questionCount / calculateRowsPerPage(settings.cellSize, settings.mode))
+        ? getMiniTestPageCounts(questionCount, settings.writingDirection).length
         : settings.pageCount,
     questionCount,
     kanjiChars: [...new Set(kanjiChars)],

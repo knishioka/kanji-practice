@@ -19,6 +19,7 @@ import {
   calculateModeMaxPracticeCount,
   calculateRowsPerPage,
   createPageLayout,
+  getMiniTestPages,
   getTitleLineCount,
   type PageLayout,
 } from '../utils/layout';
@@ -96,7 +97,7 @@ export function SettingsPanel() {
   // タイトルの行数（1枚目の見出しの高さに効く。文字を打つたびに作り直さないよう行数だけを見る）
   const titleLines = getTitleLineCount(settings.title);
 
-  // ミニテストの改ページは問題数だけで決まる。向きの切り替えで再抽選しない。
+  // ミニテストは生成後に改ページする。向きの切り替えで再抽選しない。
   const layoutDirection = settings.mode === 'miniTest' ? 'horizontal' : settings.writingDirection;
   const layoutOptions = useMemo(
     () => ({
@@ -128,8 +129,11 @@ export function SettingsPanel() {
 
   // 生成後の各ページの問題数
   const pages = useMemo(
-    () => groupQuestionsByPage(questions, rowsPerPage),
-    [questions, rowsPerPage],
+    () =>
+      settings.mode === 'miniTest'
+        ? getMiniTestPages(questions, settings.writingDirection)
+        : groupQuestionsByPage(questions, rowsPerPage),
+    [questions, rowsPerPage, settings.mode, settings.writingDirection],
   );
 
   // 1枚に同じ問題が繰り返されるとき（出題できる問題が1枚分に足りないとき）の注記
