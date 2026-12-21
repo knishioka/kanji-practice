@@ -35,8 +35,19 @@ export const PRACTICE_COLUMNS = {
 // お手本1マス + 間隔を考慮した値
 export const WRITING_MODE_SAFE_WIDTH_MM = 175;
 
-// ミニテストは読み・書きを左右に並べ、各列に最大25問を印刷する。
-export const MINI_TEST_LAYOUT = { COLUMNS: 2, ROW_HEIGHT_MM: 8 } as const;
+// 問題は1列最大13行。解答一覧のみ1列25行にまとめる。
+export const MINI_TEST_LAYOUT = {
+  COLUMNS: 2,
+  ROW_HEIGHT_MM: 16,
+  KEY_ROW_HEIGHT_MM: 8,
+  WRITING_BOX_MM: 15,
+  READING_WIDTH_MM: 50,
+  READING_HEIGHT_MM: 12,
+  NUMBER_AND_POINTS_MM: 10,
+  KEY_READING_WIDTH_MM: 36,
+  GAP_MM: 1.5,
+  POINTS_WIDTH_MM: 8,
+} as const;
 
 // 解答一覧は折り返し用の行高と表見出しの領域を確保する。
 export const ANSWER_SHEET_LAYOUT = {

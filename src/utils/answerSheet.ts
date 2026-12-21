@@ -69,7 +69,12 @@ function getAnswer(
     }
     case 'okurigana': {
       const okurigana = question.okuriganaQuestion;
-      return okurigana ? { prompt: okurigana.stem, answer: okurigana.fullWord } : missing;
+      return okurigana
+        ? {
+            prompt: okurigana.hint ? `${okurigana.stem}（${okurigana.hint}）` : okurigana.stem,
+            answer: okurigana.fullWord,
+          }
+        : missing;
     }
     case 'homophone': {
       const homophone = question.homophoneQuestion;

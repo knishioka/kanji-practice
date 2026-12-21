@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { MINI_TEST_QUESTION_COUNT } from '../constants/miniTest';
 import { useStore } from '../store/useStore';
 import type { Grade, PrintMode, Question } from '../types';
 import {
@@ -117,7 +118,7 @@ export function SettingsPanel() {
   );
   const estimatedTotal =
     settings.mode === 'miniTest'
-      ? rowsPerPage
+      ? MINI_TEST_QUESTION_COUNT
       : rowsPerPage +
         (settings.pageCount - 1) *
           calculateRowsPerPage(settings.cellSize, settings.mode, layoutOptions, 1);

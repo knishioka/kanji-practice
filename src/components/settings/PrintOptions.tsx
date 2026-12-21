@@ -58,7 +58,8 @@ export function PrintOptions({
       {settings.mode === 'miniTest' ? (
         totalQuestions > 0 && (
           <p className="text-sm">
-            問題用紙 1枚（{totalQuestions}問）{settings.showAnswerSheet && ' ＋ 解答 1枚'}
+            問題用紙 {pageQuestionCounts.length}枚（{totalQuestions}問）
+            {settings.showAnswerSheet && ' ＋ 解答 1枚'}
           </p>
         )
       ) : (

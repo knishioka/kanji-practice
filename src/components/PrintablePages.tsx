@@ -5,7 +5,6 @@ import { extractKanjiVGStrokes, fetchKanjiVGSvg } from '../utils/kanjiVG';
 import {
   calculateAnswerRowsPerPage,
   calculateColumnsPerRow,
-  calculateMaxOkuriganaCells,
   calculateModePracticeCount,
   calculateRowsPerPage,
   createPageLayout,
@@ -149,11 +148,6 @@ export const PrintablePages = forwardRef<HTMLDivElement, Props>(function Printab
     [settings.cellSize],
   );
 
-  const maxOkuriganaCells = useMemo(
-    () => calculateMaxOkuriganaCells(settings.cellSize),
-    [settings.cellSize],
-  );
-
   if (questions.length === 0) {
     return (
       <div ref={ref} className="a4-page mx-auto shadow-lg">
@@ -169,7 +163,16 @@ export const PrintablePages = forwardRef<HTMLDivElement, Props>(function Printab
     const rows = generateAnswerRows(questions, mode, rowsPerPage);
     return (
       <div ref={ref}>
-        <MiniTestPage rows={rows} settings={settings} date={today} />
+        {pages.map((_, index) => (
+          <MiniTestPage
+            key={index}
+            rows={rows.filter((row) => row.questionPage === index + 1)}
+            currentPage={index + 1}
+            totalPages={pages.length}
+            settings={settings}
+            date={today}
+          />
+        ))}
         {settings.showAnswerSheet && (
           <MiniTestPage rows={rows} settings={settings} date={today} showAnswers />
         )}
@@ -252,8 +255,6 @@ export const PrintablePages = forwardRef<HTMLDivElement, Props>(function Printab
             questionNumber={questionNumber}
             cellSize={settings.cellSize}
             gridStyle={settings.gridStyle}
-            showHint={settings.showHint}
-            practiceCount={maxOkuriganaCells}
           />
         );
       case 'antonym':

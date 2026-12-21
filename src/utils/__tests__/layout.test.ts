@@ -8,10 +8,10 @@ import {
   STROKE_ORDER_LAYOUT,
   WRITING_MODE_SAFE_WIDTH_MM,
 } from '../../constants/print';
+import { allKanji } from '../../data/kanji';
 import type { PrintMode, Question } from '../../types';
 import {
   calculateColumnsPerRow,
-  calculateMaxOkuriganaCells,
   calculateMaxPracticeColumns,
   calculateMaxSentencePracticeRows,
   calculateModeMaxPracticeCount,
@@ -20,6 +20,7 @@ import {
   calculateRowsPerPage,
   calculateSafePracticeCount,
   getConfusableWordColumnWidth,
+  getOkuriganaLayout,
   getPageContentHeight,
   getQuestionColumnCount,
   getQuestionColumnWidth,
@@ -375,25 +376,14 @@ describe('layout utilities', () => {
     });
   });
 
-  describe('calculateMaxOkuriganaCells', () => {
-    it('should calculate max cells for default cell size', () => {
-      // okurigana size: 15 * 0.7 = 10.5mm
-      // available width: 175 - 15 - 15 = 145mm
-      // 145 / 10.5 = 13.8 → 13 cells
-      const maxCells = calculateMaxOkuriganaCells(15);
-      expect(maxCells).toBeGreaterThanOrEqual(13);
-      expect(maxCells).toBeLessThanOrEqual(15);
-    });
-
-    it('should return fewer cells for larger cell sizes', () => {
-      const small = calculateMaxOkuriganaCells(12);
-      const large = calculateMaxOkuriganaCells(25);
-      expect(small).toBeGreaterThan(large);
-    });
-
-    it('should return at least 1 cell', () => {
-      const cells = calculateMaxOkuriganaCells(100);
-      expect(cells).toBeGreaterThanOrEqual(1);
+  describe('getOkuriganaLayout', () => {
+    it('全例の送りがなと読みが欄内に収まり、マス数で答えを示さない', () => {
+      for (const { reading, okurigana } of allKanji.flatMap((k) => k.okuriganaExamples ?? [])) {
+        const { count, readingSize, readingWidth } = getOkuriganaLayout(15, reading.length);
+        expect(count).toBe(3);
+        expect(count).toBeGreaterThanOrEqual(okurigana.length);
+        expect(readingSize * reading.length).toBeLessThanOrEqual(readingWidth);
+      }
     });
   });
 
@@ -448,12 +438,17 @@ describe('layout utilities', () => {
           expect(totalWidth).toBeLessThanOrEqual(WRITING_MODE_SAFE_WIDTH_MM + cellSize); // 余裕を持たせる
         });
 
-        it(`送りがなモード (${cellSize}mm) - 漢字+マスが幅${WRITING_MODE_SAFE_WIDTH_MM}mmに収まる`, () => {
-          const maxCells = calculateMaxOkuriganaCells(cellSize);
-          const okuriganaSize = cellSize * 0.7;
-          // 漢字1マス + 送りがなマス + 余白
-          const totalWidth = cellSize + 15 + maxCells * okuriganaSize;
-          expect(totalWidth).toBeLessThanOrEqual(WRITING_MODE_SAFE_WIDTH_MM);
+        it(`送りがなモード (${cellSize}mm) - 読み・漢字・送りがなが横に収まる`, () => {
+          const { count, boxSize, readingWidth } = getOkuriganaLayout(cellSize, 5);
+          const totalWidth =
+            ROW_LAYOUT.NUMBER_WIDTH_MM +
+            3 * ROW_LAYOUT.GAP_MM +
+            readingWidth +
+            cellSize +
+            count * boxSize +
+            (count - 1) * ROW_LAYOUT.CELL_GAP_MM;
+          expect(count).toBeGreaterThanOrEqual(3);
+          expect(totalWidth).toBeLessThanOrEqual(A4.SAFE_CONTENT_WIDTH_MM);
         });
 
         it(`例文写経モード (${cellSize}mm) - 1行の文字がA4幅に収まる`, () => {

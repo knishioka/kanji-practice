@@ -12,8 +12,8 @@ interface Props {
 }
 
 const modeDescriptions: Record<PrintMode, string> = {
-  reading: '漢字の読み方を書きましょう',
-  writing: '漢字を書きましょう',
+  reading: '（　）の中のことばを、ひらがなで書きましょう',
+  writing: '□に入る漢字を、右のマスに書きましょう',
   strokeCount: '漢字の画数を答えましょう',
   strokeOrder: '書き順を見て漢字を練習しましょう',
   strokeSteps: '一画ずつ書き順をたどってから、なぞって書きましょう',
@@ -23,7 +23,7 @@ const modeDescriptions: Record<PrintMode, string> = {
   sentence: '文を書き写しましょう',
   homophone: '同じ読みの漢字を使い分けましょう',
   radical: '漢字の部首を答えましょう',
-  okurigana: '正しい送りがなを書きましょう',
+  okurigana: '送りがなだけを書きましょう。あまったマスは空けます',
   antonym: '対義語・類義語を書き、右のマスで練習しましょう',
   readingWriting: '漢字の読み方と書き方を練習しましょう',
   miniTest: '漢検風ミニテスト',
@@ -64,9 +64,11 @@ export function PageHeader({
             )}
             {showNameField && (
               <div
-                className={`mt-2 border-b border-gray-400 w-32${mode === 'miniTest' ? ' truncate' : ''}`}
+                className={`mt-2 border-b border-gray-400 text-left ${mode === 'miniTest' ? 'w-48 truncate' : 'w-32'}`}
               >
-                {nameLabel && <span className="text-xs text-gray-400">{nameLabel}</span>}
+                {nameLabel && (
+                  <span className="text-xs text-gray-400 relative -top-1">{nameLabel}</span>
+                )}
               </div>
             )}
           </div>

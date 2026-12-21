@@ -1,4 +1,6 @@
+import { ROW_LAYOUT } from '../../constants/print';
 import type { GridStyle, Question } from '../../types';
+import { getOkuriganaLayout } from '../../utils/layout';
 import { WritingCell } from '../WritingGrid';
 
 interface Props {
@@ -6,28 +8,36 @@ interface Props {
   questionNumber: number;
   cellSize: number;
   gridStyle: GridStyle;
-  showHint: boolean;
-  practiceCount: number;
 }
 
-export function OkuriganaQuestion({
-  question,
-  questionNumber,
-  cellSize,
-  gridStyle,
-  showHint,
-  practiceCount,
-}: Props) {
+export function OkuriganaQuestion({ question, questionNumber, cellSize, gridStyle }: Props) {
   const okurigana = question.okuriganaQuestion;
 
   if (!okurigana) {
     return null;
   }
 
+  const { readingWidth, readingSize, boxSize, count } = getOkuriganaLayout(
+    cellSize,
+    question.reading.length,
+  );
   return (
-    <div className="flex items-center gap-3 mb-3 avoid-break">
-      {/* 問題番号 */}
-      <div className="w-6 text-sm text-gray-600 shrink-0">{questionNumber}.</div>
+    <div className="flex items-center mb-3 avoid-break" style={{ gap: `${ROW_LAYOUT.GAP_MM}mm` }}>
+      <div
+        className="text-sm text-gray-600 shrink-0"
+        style={{ width: `${ROW_LAYOUT.NUMBER_WIDTH_MM}mm` }}
+      >
+        {questionNumber}.
+      </div>
+      <span
+        className="font-textbook shrink-0 whitespace-nowrap"
+        style={{
+          width: `${readingWidth}mm`,
+          fontSize: `${readingSize}mm`,
+        }}
+      >
+        {question.reading}
+      </span>
 
       {/* 漢字（語幹）表示 */}
       <div
@@ -48,19 +58,11 @@ export function OkuriganaQuestion({
         </span>
       </div>
 
-      {/* 送りがな入力欄（practiceCount分のマスを表示） */}
-      <div className="flex gap-0.5">
-        {Array.from({ length: practiceCount }).map((_, i) => (
-          <WritingCell key={i} size={cellSize * 0.7} gridStyle={gridStyle} />
+      <div className="flex" style={{ gap: `${ROW_LAYOUT.CELL_GAP_MM}mm` }}>
+        {Array.from({ length: count }).map((_, i) => (
+          <WritingCell key={i} size={boxSize} gridStyle={gridStyle} />
         ))}
       </div>
-
-      {/* ヒント（読み） */}
-      {showHint && (
-        <span className="text-gray-400 ml-2" style={{ fontSize: `${cellSize * 0.4}mm` }}>
-          ({okurigana.hint})
-        </span>
-      )}
     </div>
   );
 }

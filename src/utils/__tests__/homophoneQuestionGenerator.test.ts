@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { getKanjiByGrade } from '../../data/kanji';
 import {
   buildHomophoneIndex,
   canGenerateHomophoneQuestions,
@@ -8,6 +9,15 @@ import {
 
 describe('homophoneQuestionGenerator utilities', () => {
   describe('buildHomophoneIndex', () => {
+    it('同じ字でも実際の読みの合う例文を選び、送りがなを含む読みも扱う', () => {
+      const index = buildHomophoneIndex(getKanjiByGrade([2]));
+      expect(index.get('あう')).toEqual([
+        { char: '会', context: 'ともだちに会う。' },
+        { char: '合', context: 'サイズが合う。' },
+      ]);
+      expect(index.get('カイ')).not.toContainEqual({ char: '会', context: 'ともだちに会う。' });
+    });
+
     it('should group kanji by reading', () => {
       const mockKanji = [
         {
@@ -16,7 +26,7 @@ describe('homophoneQuestionGenerator utilities', () => {
           strokeCount: 10,
           readings: { on: ['コウ'], kun: [] },
           examples: [{ word: '学校', reading: 'がっこう' }],
-          sentences: ['学校に行く'],
+          sentences: ['{学|がっ}{校|こう}にいく。'],
         },
         {
           char: '高',
@@ -24,15 +34,16 @@ describe('homophoneQuestionGenerator utilities', () => {
           strokeCount: 10,
           readings: { on: ['コウ'], kun: ['たか.い'] },
           examples: [{ word: '高い', reading: 'たかい' }],
-          sentences: ['山が高い'],
+          sentences: ['{山|やま}が{高|たか}い。', '{高|こう}{校|こう}にいく。'],
         },
       ];
 
       const index = buildHomophoneIndex(mockKanji as any);
       expect(index.get('コウ')).toHaveLength(2);
+      expect(index.get('コウ')?.[1].context).toBe('高校にいく。');
     });
 
-    it('should handle kun readings without okurigana', () => {
+    it('読みの合う文脈がない字は空欄だけで出題しない', () => {
       const mockKanji = [
         {
           char: '高',
@@ -45,7 +56,7 @@ describe('homophoneQuestionGenerator utilities', () => {
       ];
 
       const index = buildHomophoneIndex(mockKanji as any);
-      expect(index.has('たか')).toBe(true);
+      expect(index.size).toBe(0);
     });
   });
 
@@ -100,6 +111,21 @@ describe('homophoneQuestionGenerator utilities', () => {
   });
 
   describe('generateHomophoneQuestions', () => {
+    it.each([
+      1, 2, 3, 4, 5, 6,
+    ] as const)('%i年の同じページの例文に他の小問の答えを出さない', (grade) => {
+      const questions = generateHomophoneQuestions(grade, 10, false);
+      expect(new Set(questions.map((q) => q.reading)).size).toBe(10);
+      const options = questions.flatMap((q) => q.homophoneQuestion?.options ?? []);
+      const answers = new Set(options.map((option) => option.kanji));
+      for (const { context, kanji } of options) {
+        expect(
+          Array.from(context).filter((c) => answers.has(c)),
+          context,
+        ).toEqual([kanji]);
+      }
+    });
+
     it('should generate the requested number of questions', () => {
       const questions = generateHomophoneQuestions(1, 5, false);
       expect(questions).toHaveLength(5);
